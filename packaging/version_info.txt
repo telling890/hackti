@@ -1,0 +1,37 @@
+# UTF-8
+# PyInstaller Windows 版本资源（--version-file）
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=(1, 0, 0, 0),
+    prodvers=(1, 0, 0, 0),
+    mask=0x3f,
+    flags=0x0,
+    OS=0x40004,
+    fileType=0x1,
+    subtype=0x0,
+    date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo(
+      [
+        StringTable(
+          '080404b0',
+          [
+            StringStruct('CompanyName', 'Python 课程作业示例（虚构公司）'),
+            StringStruct('FileDescription', 'HACKTI：网络攻防实验室'),
+            StringStruct('FileVersion', '1.0.0.0'),
+            StringStruct('InternalName', 'Hackti'),
+            StringStruct('LegalCopyright', '仅用于课程演示；不连接真实网络；所有数据均为虚构'),
+            StringStruct('OriginalFilename', 'HACKTI.exe'),
+            StringStruct('ProductName', 'HACKTI：网络攻防实验室'),
+            StringStruct('ProductVersion', '1.0.0.0'),
+            StringStruct('Comments', 'Python + Pygame 课程项目')
+          ]
+        )
+      ]
+    ),
+    VarFileInfo([VarStruct('Translation', [2052, 1200])])
+  ]
+)
+
+

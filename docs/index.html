@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>HACKTI · 网络攻防实验室</title>
+  <meta name="description" content="HACKTI 是一个可操作的网络攻防沙盒：先当红队打进去，再切蓝队用传感器看证据、用控制点拦住自己。所有目标、账号、漏洞均为虚构。" />
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: #0f1622;
+      --line: #223047;
+      --text: #e2ebf4;
+      --dim: #8c9db4;
+      --faint: #5c6c82;
+      --accent: #00e0ff;
+      --green: #40d082;
+      --orange: #f08c32;
+      --red: #ec5854;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(900px 500px at 50% -10%, rgba(0, 224, 255, .13), transparent 60%), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: baseline; gap: 10px; }
+    .brand b { font-size: 22px; letter-spacing: .16em; }
+    .brand small { color: var(--faint); font-size: 11px; letter-spacing: .18em; }
+    nav { display: flex; gap: 18px; font-size: 14px; }
+    .hero { padding: 78px 0 44px; }
+    .kicker { color: var(--accent); font-size: 12px; letter-spacing: .22em; text-transform: uppercase; }
+    h1 { font-size: 64px; line-height: 1.05; margin: 14px 0 10px; letter-spacing: .04em; }
+    .sub { font-size: 22px; color: var(--dim); margin: 0 0 22px; }
+    .lead { max-width: 720px; color: var(--dim); font-size: 17px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 30px 0 8px; }
+    .btn { display: inline-block; padding: 13px 22px; border-radius: 8px; border: 1px solid var(--line); color: var(--text); font-weight: 600; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #04121a; }
+    .btn:hover { text-decoration: none; filter: brightness(1.08); }
+    .muted { color: var(--faint); font-size: 13px; }
+    .shot { margin: 36px 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
+    .shot img { display: block; width: 100%; height: auto; }
+    .shot figcaption { color: var(--faint); font-size: 12px; padding: 10px 14px; border-top: 1px solid var(--line); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin: 34px 0 10px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 18px 16px; }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; color: var(--dim); font-size: 14px; }
+    .tag { color: var(--green); font-size: 11px; letter-spacing: .12em; }
+    code { background: #0b1320; border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+    footer { margin-top: 56px; padding: 24px 0 46px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; }
+    @media (max-width: 640px) {
+      h1 { font-size: 44px; }
+      .hero { padding-top: 48px; }
+      nav { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand"><b>HACKTI</b><small>CYBER RANGE LAB</small></div>
+      <nav>
+        <a href="play/">开始游戏</a>
+        <a href="https://github.com/telling890/hackti">GitHub</a>
+        <a href="privacy.html">隐私说明</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="kicker">Red team → Blue team · 本地模拟</p>
+        <h1>HACKTI</h1>
+        <p class="sub">网络攻防实验室</p>
+        <p class="lead">
+          先当红队：<code>nmap</code>、弱口令、上传、查库，一步步打进虚构的内网。
+          再切蓝队：用同一套传感器看自己留下的证据，用 <code>iptables</code> / WAF / EDR 拦住自己。
+          这不是写好的台词——WAF 规则会让下一次上传真的 403，防火墙会让扫描真的 filtered。
+        </p>
+        <div class="cta">
+          <a class="btn primary" href="play/">进入红蓝靶场 →</a>
+          <a class="btn" href="https://github.com/telling890/hackti">查看源码</a>
+        </div>
+        <p class="muted">所有目标、账号、漏洞均为虚构；不连接任何真实网络。</p>
+      </section>
+
+      <figure class="shot">
+        <img src="assets/hackti-range.png" alt="HACKTI 红蓝靶场：nmap、gobuster、hydra 的输出" />
+        <figcaption>红蓝靶场：真实工具语义，命令会改变世界状态。</figcaption>
+      </figure>
+
+      <section class="grid">
+        <div class="card">
+          <span class="tag">RED</span>
+          <h3>可操作的攻击链</h3>
+          <p>nmap → gobuster → hydra → ssh → 上传 webshell → 执行 → 读配置 → 查库。每一步都留下传感器能看到的痕迹。</p>
+        </div>
+        <div class="card">
+          <span class="tag">BLUE</span>
+          <h3>会真的生效的防守</h3>
+          <p>iptables 让扫描超时，WAF 让上传 403，EDR 杀掉 php-fpm 子进程，补丁让文件落地也不能执行。</p>
+        </div>
+        <div class="card">
+          <span class="tag">TRACE</span>
+          <h3>作用来源可核对</h3>
+          <p><code>trace</code> 打出上一回合的传感器投影，<code>debrief</code> 给 ATT&amp;CK 链和「哪一步能被拦住」。</p>
+        </div>
+      </section>
+
+      <figure class="shot">
+        <img src="assets/hackti-main.png" alt="HACKTI 防御值班主界面" />
+        <figcaption>防御值班：10 回合、传感器、实战终端与证据板。</figcaption>
+      </figure>
+    </main>
+
+    <footer>
+      <span>HACKTI · 网络攻防实验室</span>
+      <span>课程演示项目 · 不使用真实恶意代码 · IP 均为文档保留地址</span>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+saves/*.json
+assets/screenshots/*.tmp
+build/
+dist/
+*.spec
+error.log
+exe_screen.png
+~$*
+web/tests/screenshots/
+web/node_modules/
+
+# Electron 便携版：生成的运行时、依赖和打包产物
+desktop_electron/web/
+desktop_electron/assets/
+desktop_electron/node_modules/
+desktop_electron/release/

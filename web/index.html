@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="HACKTI：网络攻防实验室 · 网页版。红蓝靶场 + 10 回合防御值班：先像黑客一样打进去，再切蓝队看证据、拦住自己。全部数据均为虚构。" />
+  <title>HACKTI · 网络攻防实验室（网页版）</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23091018'/%3E%3Cpath d='M32 10 52 19v14c0 12-8.6 18.7-20 21-11.4-2.3-20-9-20-21V19z' fill='none' stroke='%2300e0ff' stroke-width='3'/%3E%3Cpath d='M23 32l6 6 12-13' fill='none' stroke='%2340d082' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!-- 可安装到手机主屏：横屏全屏，离线也能进游戏 -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#090d14" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#eef2f7" media="(prefers-color-scheme: light)" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HACKTI" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+</head>
+<body>
+  <div id="app" class="app" data-state="menu">
+    <div class="bg-grid" aria-hidden="true"></div>
+    <div class="scanline" aria-hidden="true"></div>
+    <div class="alarm-vignette" id="alarm-vignette" aria-hidden="true"></div>
+    <div class="night-tint" id="night-tint" aria-hidden="true"></div>
+    <div class="night-beat" id="night-beat" aria-hidden="true"></div>
+
+    <!-- ============================ 主菜单 ============================ -->
+    <section id="menu-screen" class="screen screen-menu" aria-label="主菜单">
+      <div class="menu-inner">
+        <p class="menu-kicker">红蓝靶场 · 防御值班 · 单人回合制</p>
+        <h1 class="menu-title">HACKTI</h1>
+        <p class="menu-subtitle">网络攻防实验室<span class="dot">·</span>网页版</p>
+        <p class="menu-en">HACKTI · CYBER RANGE LAB</p>
+
+        <div class="menu-copy">
+          <p>先当<strong>红队</strong>：nmap、弱口令、上传、查库，一步步打进虚构的内网。</p>
+          <p>再切<strong>蓝队</strong>：用同一套传感器看自己留下的证据，用 iptables / WAF / EDR 拦住自己。</p>
+          <p class="menu-safe">所有数据均为虚构，本游戏不连接任何真实网络。</p>
+        </div>
+
+        <div class="menu-difficulty" id="menu-difficulty" role="group" aria-label="选择难度">
+          <span class="menu-difficulty-label">难度</span>
+          <button class="diff-btn" type="button" data-difficulty="novice">新手</button>
+          <button class="diff-btn" type="button" data-difficulty="standard">标准</button>
+          <button class="diff-btn" type="button" data-difficulty="expert">专家</button>
+          <p class="menu-difficulty-desc" id="menu-difficulty-desc">标准模式：证据、风险与处置方向，保留少量不完整信息。</p>
+        </div>
+
+        <div class="menu-actions">
+          <button class="btn primary lg" id="menu-range">进入红蓝靶场</button>
+          <button class="btn lg" id="menu-start">防御值班（10 回合）</button>
+          <button class="btn lg" id="menu-continue" disabled title="还没有存档">继续上次值班</button>
+          <button class="btn lg" id="menu-tutorial">新手教程</button>
+          <button class="btn ghost" id="menu-history">历史排行榜</button>
+          <button class="btn ghost" id="menu-seed">更换随机种子</button>
+          <button class="btn ghost" id="menu-help">值班手册</button>
+        </div>
+
+        <p class="menu-meta">
+          <span id="menu-seed-text">随机种子 2024</span>
+          <span>同一随机种子 + 同一难度可复现同一局</span>
+        </p>
+        <button class="menu-audio" id="menu-mute" type="button" aria-pressed="false" title="音效开关（M）">音效：开（M）</button>
+        <nav class="menu-links" aria-label="项目链接">
+          <a href="https://github.com/telling890/hackti" target="_blank" rel="noreferrer">GitHub 源码</a>
+          <a href="README.md" target="_blank" rel="noreferrer">网页版说明</a>
+        </nav>
+        <p class="menu-foot">HACKTI · 课程演示项目 · 不使用真实恶意代码 · IP 均为文档保留地址 · 本作不收集任何个人信息 <span id="version">v1.0.0-web</span></p>
+      </div>
+    </section>
+
+    <!-- ============================ 值班界面 ============================ -->
+    <main id="play-screen" class="play" hidden>
+      <header class="topbar" id="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">0</span>
+          <span class="brand-text">HACKTI<small>CYBER RANGE LAB</small></span>
+          <span class="difficulty-chip" id="topbar-difficulty">标准</span>
+        </div>
+        <div class="metrics" id="metrics" role="list" aria-label="全局指标"></div>
+        <div class="top-actions">
+          <button class="icon-btn" id="btn-terminal" title="处置终端（`）" aria-label="打开处置终端">终端</button>
+          <button class="icon-btn" id="btn-range" title="红蓝靶场：像黑客一样打一遍（本地模拟）" aria-label="打开红蓝靶场">靶场</button>
+          <button class="icon-btn" id="btn-script" title="自动化剧本（C）" aria-label="打开自动化剧本">脚本</button>
+          <button class="icon-btn" id="btn-phone" title="生活手机（P）" aria-label="打开生活手机">手机<span id="phone-badge" class="phone-badge" hidden></span></button>
+          <button class="icon-btn" id="btn-help" title="值班手册（F1）" aria-label="值班手册">手册</button>
+          <button class="icon-btn" id="btn-mute" title="音效开关（M）" aria-label="音效开关" aria-pressed="false">音效</button>
+          <button class="icon-btn" id="btn-pause" title="暂停（Esc）" aria-label="暂停">暂停</button>
+        </div>
+      </header>
+
+      <!-- 回合结算摘要：推进回合后 1.5 秒的“呼吸”，不挡正文 -->
+      <div id="turn-recap" class="turn-recap" role="status" aria-live="polite"></div>
+
+      <div class="workspace">
+        <div class="col col-left">
+          <section class="panel panel-topology" aria-label="网络拓扑">
+            <header class="panel-head">
+              <h2>网络拓扑</h2>
+              <p class="legend" aria-label="状态图例">
+                <span class="lg normal">● 正常</span>
+                <span class="lg suspicious">▲ 可疑</span>
+                <span class="lg infected">× 感染</span>
+                <span class="lg isolated">■ 隔离</span>
+              </p>
+            </header>
+            <div class="topo-wrap" id="topo-wrap">
+              <svg class="topo-links" id="topo-links" aria-hidden="true"></svg>
+              <div class="topo-nodes" id="topo-nodes"></div>
+            </div>
+          </section>
+
+          <section class="panel panel-device" aria-label="设备详情与业务简报">
+            <header class="panel-head">
+              <h2 id="device-title">值班简报</h2>
+              <p class="panel-meta" id="device-meta"></p>
+            </header>
+            <div class="panel-body" id="device-panel"></div>
+          </section>
+        </div>
+
+        <div class="col col-right">
+          <section class="panel panel-alerts" aria-label="安全告警">
+            <header class="panel-head">
+              <h2>安全告警</h2>
+              <p class="panel-meta" id="alert-meta"></p>
+            </header>
+            <div class="panel-body scroll" id="alert-list"></div>
+          </section>
+
+          <section class="panel panel-log" aria-label="日志终端">
+            <header class="panel-head">
+              <h2>日志终端</h2>
+              <p class="panel-meta" id="log-meta"></p>
+            </header>
+            <div class="log-toolbar">
+              <div class="chips" id="log-chips" role="tablist" aria-label="日志分类"></div>
+              <label class="search">
+                <span aria-hidden="true">⌕</span>
+                <input id="log-search" type="search" autocomplete="off" spellcheck="false" placeholder="搜索：设备 / 账号 / IP / 关键词" aria-label="搜索日志" />
+              </label>
+            </div>
+            <div class="panel-body scroll" id="log-list" aria-live="polite"></div>
+          </section>
+
+          <section class="panel panel-actions" aria-label="操作面板">
+            <header class="panel-head">
+              <h2>操作面板</h2>
+              <p class="panel-meta" id="action-ap"></p>
+            </header>
+            <p class="action-target" id="action-target"></p>
+            <div class="action-grid" id="action-grid"></div>
+            <p class="action-hint" id="action-hint"></p>
+          </section>
+        </div>
+      </div>
+
+      <footer class="bottombar">
+        <div class="messages" id="messages" aria-live="polite"></div>
+        <div class="turn-controls">
+          <button class="btn primary" id="btn-advance">推进回合 <span aria-hidden="true">→</span></button>
+          <button class="btn ghost" id="btn-pause-2">暂停（Esc）</button>
+        </div>
+      </footer>
+    </main>
+
+    <!-- ============================ 处置终端 ============================ -->
+    <div id="terminal" class="terminal" hidden role="dialog" aria-modal="true" aria-label="处置终端">
+      <div class="term-window">
+        <header class="term-head">
+          <span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="term-title">hackti · range lab</span>
+          <span class="term-status" id="term-status"></span>
+          <button type="button" class="term-close" id="term-close" aria-label="关闭终端（Esc）">×</button>
+        </header>
+        <div class="term-screen" id="term-screen" role="log" aria-live="polite" aria-label="终端输出"></div>
+        <form class="term-form" id="term-form" autocomplete="off">
+          <span class="term-prompt-text" aria-hidden="true">hackti@lab:~$</span>
+          <input id="term-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="输入终端命令，回车执行" />
+        </form>
+        <div class="term-foot">
+          <span id="term-hint">Enter 执行 · Tab 补全 · ↑/↓ 历史 · Esc 关闭</span>
+          <span class="term-brand">本地模拟 · 不执行真实系统命令</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================ 自动化剧本 ============================ -->
+    <div id="script" class="script" hidden role="dialog" aria-modal="true" aria-label="自动化剧本">
+      <div class="script-backdrop" aria-hidden="true"></div>
+      <section class="script-dock">
+        <header class="script-head">
+          <span class="script-kicker">ZDD SCRIPT · 自动化剧本</span>
+          <span class="script-status" id="script-status">就绪</span>
+          <button type="button" class="script-close" id="script-close" aria-label="关闭剧本（Esc）">×</button>
+        </header>
+        <div class="script-meta" id="script-meta"></div>
+        <div class="script-toolbar">
+          <button type="button" class="btn primary small" id="script-run">▶ 运行</button>
+          <button type="button" class="btn small" id="script-step">单步</button>
+          <button type="button" class="btn ghost small" id="script-stop" disabled>■ 停止</button>
+          <select id="script-example" class="script-select" aria-label="示例剧本"></select>
+          <button type="button" class="btn ghost small" id="script-help">语法</button>
+          <button type="button" class="btn ghost small" id="script-clear">清空</button>
+        </div>
+        <div class="script-editor">
+          <div class="script-gutter" id="script-gutter" aria-hidden="true"></div>
+          <div class="script-code-wrap">
+            <pre id="script-highlight" class="script-highlight" aria-hidden="true"></pre>
+            <textarea id="script-code" class="script-code" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="自动化剧本代码"></textarea>
+          </div>
+        </div>
+        <div class="script-console" id="script-console" role="log" aria-live="polite"></div>
+        <footer class="script-foot">
+          <span>Ctrl+Enter 运行 · Tab 缩进 · Esc 停止/关闭</span>
+          <span id="script-line">第 1 行</span>
+          <span id="script-count">0 个操作</span>
+        </footer>
+      </section>
+    </div>
+
+    <!-- ============================ 浮层 ============================ -->
+    <div id="modal" class="modal" hidden>
+      <div class="modal-card" id="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1"></div>
+    </div>
+
+    <!-- 教程实战提示卡 -->
+    <aside id="guide" class="guide" hidden aria-live="polite"></aside>
+    <div id="guide-ring" class="guide-ring" hidden aria-hidden="true"></div>
+
+    <!-- 特效层 -->
+    <div id="effects" class="effects" aria-hidden="true">
+      <div class="flash" id="fx-flash"></div>
+      <div class="banners" id="fx-banners"></div>
+      <div class="floaters" id="fx-floaters"></div>
+      <div class="bursts" id="fx-bursts"></div>
+      <div class="combo" id="fx-combo"></div>
+      <div class="feedback" id="fx-feedback"></div>
+    </div>
+  </div>
+
+  <script src="js/data/game-data.js"></script>
+  <script src="js/core/rng.js"></script>
+  <script src="js/core/models.js"></script>
+  <script src="js/core/log.js"></script>
+  <script src="js/core/services.js"></script>
+  <script src="js/core/upgrades.js"></script>
+  <script src="js/core/risk.js"></script>
+  <script src="js/core/events.js"></script>
+  <script src="js/core/actions.js"></script>
+  <script src="js/core/defense.js"></script>
+  <script src="js/core/telemetry.js"></script>
+  <script src="js/core/console.js"></script>
+  <script src="js/core/score.js"></script>
+  <script src="js/core/save.js"></script>
+  <script src="js/core/difficulty.js"></script>
+  <script src="js/core/game.js"></script>
+  <script src="js/core/zscript.js"></script>
+  <script src="js/ui/audio.js"></script>
+  <script src="js/ui/effects.js"></script>
+  <script src="js/ui/topology.js"></script>
+  <script src="js/ui/panels.js"></script>
+  <script src="js/ui/screens.js"></script>
+  <script src="js/core/range.js"></script>
+  <script src="js/ui/terminal.js"></script>
+  <script src="js/ui/script.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    /* 注册 Service Worker：装到主屏后可离线进入游戏（http/https 下才启用）
+       updateViaCache: 'none' 确保 sw.js 本身不走 HTTP 缓存，更新能及时生效 */
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }).catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>

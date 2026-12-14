@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>隐私说明 · HACKTI</title>
+  <style>
+    body { margin: 0; background: #070b12; color: #e2ebf4; font: 16px/1.8 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 56px 24px 80px; }
+    h1 { font-size: 28px; letter-spacing: .04em; }
+    h2 { font-size: 17px; margin-top: 28px; color: #00e0ff; }
+    p, li { color: #a9b7c9; }
+    a { color: #00e0ff; }
+    .back { margin-top: 40px; }
+    code { background: #0f1622; border: 1px solid #223047; padding: 1px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>HACKTI 隐私说明</h1>
+    <p>HACKTI 是一个纯离线的网络安全教学演示项目。它不会收集、上传或分享任何个人信息。</p>
+
+    <h2>我们收集什么</h2>
+    <p>不收集。没有账号系统，不需要手机号、邮箱、密码或实名信息；不读取设备标识、位置、通讯录、相册或已安装应用列表；不接入广告或第三方统计。</p>
+
+    <h2>数据存在哪里</h2>
+    <ul>
+      <li>网页版：进度只写入浏览器 <code>localStorage</code>，不会离开这台设备。</li>
+      <li>桌面版：进度写入程序目录下的 <code>saves/</code> 文件夹。</li>
+    </ul>
+
+    <h2>网络连接</h2>
+    <p>游戏本身不发起任何真实网络请求。红蓝靶场里的 <code>nmap</code>、<code>ssh</code>、<code>curl</code> 等命令都在本地模拟世界中执行，不会连接任何真实主机。</p>
+
+    <h2>免责声明</h2>
+    <p>所有目标、IP、账号、漏洞与攻击链均为虚构；项目不包含真实恶意代码，也不提供任何可用于攻击真实系统的工具。</p>
+
+    <p class="back"><a href="./index.html">← 返回 HACKTI 主页</a></p>
+  </main>
+</body>
+</html>

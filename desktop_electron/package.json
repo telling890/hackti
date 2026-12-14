@@ -1,0 +1,43 @@
+{
+  "name": "hackti-portable",
+  "version": "1.9.0",
+  "description": "HACKTI：网络攻防实验室 · 单文件便携版",
+  "main": "main.js",
+  "author": "Hackti",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.hackti.lab",
+    "productName": "HACKTI",
+    "asar": true,
+    "compression": "maximum",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "web/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "portable": {
+      "artifactName": "HACKTI-便携版.exe",
+      "requestExecutionLevel": "user"
+    }
+  }
+}
+

@@ -1,0 +1,775 @@
+{
+  "version": 1,
+  "note": "全部为虚构事件。第一阶段仅启用 EVT-PHISH-01；其余四条为第二阶段模板（enabled=false），字段结构相同。",
+  "events": [
+    {
+      "id": "EVT-PHISH-01",
+      "name": "钓鱼邮件投递",
+      "type": "钓鱼邮件",
+      "enabled": true,
+      "spawn_turn": 1,
+      "initial_target": "PC-01",
+      "severity": 3,
+      "severity_label": "中危",
+      "account": "li.na@example-corp.test",
+      "source_ip": "198.51.100.23",
+      "summary": "一封伪造的付款通知邮件被投递到员工终端，附件要求启用宏。",
+      "spread_condition": "攻击链只会沿 PC-01 → 办公网关 → 数据库 推进；隔离当前阶段的活动设备，或切断凭据/来源，才能阻断传播。",
+      "stages": [
+        {
+          "name": "邮件投递",
+          "log": "邮件网关记录：PC-01 收到来自 198.51.100.23 的邮件，主题为『紧急：付款凭证确认』。",
+          "alert_title": "可疑邮件：伪造付款通知",
+          "alert_level": "中危",
+          "alert_detail": "发件域名与公司合作方高度相似，附件为启用宏的文档，收件人属于财务相关岗位。",
+          "spreading": false,
+          "active_device": "PC-01",
+          "security_cost": 0,
+          "integrity_cost": 0,
+          "reputation_cost": 0,
+          "availability_cost": 0,
+          "device_status": {},
+          "clues": [
+            "发件域名为 paypa1-secure.example.com，用数字 1 替换了字母 l",
+            "同一封邮件在 3 分钟内投递给 3 名财务相关员工",
+            "附件扩展名为 .docm，正文要求『启用内容』才能查看"
+          ],
+          "hidden_clue": "邮件头显示真实发信主机为 198.51.100.23，与公司没有任何业务往来。",
+          "recommended": [
+            "调查告警确认发件域名",
+            "删除可疑邮件",
+            "封禁 198.51.100.23"
+          ],
+          "wrong_action": "直接隔离邮件服务器会中断全公司收信，可用性下降并影响声誉。",
+          "success": "可疑邮件在附件被打开前删除，事件在造成损失前被阻断。"
+        },
+        {
+          "name": "附件被打开",
+          "log": "终端检测：PC-01 的办公软件执行了宏脚本，并启动了一个可疑子进程。",
+          "alert_title": "PC-01 检测到宏脚本执行",
+          "alert_level": "高危",
+          "alert_detail": "宏脚本启动后立即尝试连接外部地址，终端防护仅记录未拦截。",
+          "spreading": true,
+          "active_device": "PC-01",
+          "security_cost": 3,
+          "integrity_cost": 0,
+          "reputation_cost": 1,
+          "availability_cost": 0,
+          "device_status": {
+            "PC-01": "感染"
+          },
+          "clues": [
+            "PC-01 在 22:14 执行了宏脚本，并启动 powershell 子进程",
+            "终端向 198.51.100.23 发起了加密出站连接",
+            "员工账户 li.na 的密码在本地被读取过"
+          ],
+          "hidden_clue": "宏脚本在临时目录写入了启动项，重启后仍会执行。",
+          "recommended": [
+            "隔离 PC-01",
+            "重置 li.na 的账号密码",
+            "封禁 198.51.100.23"
+          ],
+          "wrong_action": "只删除邮件已经太晚，凭据可能已经泄露。",
+          "success": "PC-01 被隔离，宏脚本无法继续连接外部地址。"
+        },
+        {
+          "name": "凭据泄露",
+          "log": "身份系统记录：财务账号 li.na 在非工作时段从 198.51.100.23 登录办公网关成功。",
+          "alert_title": "异常登录：财务账号非工作时段登录",
+          "alert_level": "高危",
+          "alert_detail": "登录来源地理区域异常，登录后立即访问了内部共享目录。",
+          "spreading": true,
+          "active_device": "GW-01",
+          "security_cost": 5,
+          "integrity_cost": 4,
+          "reputation_cost": 3,
+          "availability_cost": 0,
+          "device_status": {
+            "PC-01": "感染",
+            "GW-01": "可疑"
+          },
+          "clues": [
+            "登录时间 23:07，与 li.na 的历史作息不符",
+            "登录来源 198.51.100.23 与钓鱼邮件发信主机一致",
+            "该账号在 4 分钟内访问了 12 个共享目录"
+          ],
+          "hidden_clue": "攻击者已经拿到可复用会话，单纯改密码未必立刻生效。",
+          "recommended": [
+            "重置账号密码并踢出会话",
+            "隔离 PC-01",
+            "封禁来源 IP"
+          ],
+          "wrong_action": "只封禁来源 IP 而不处理已被控制的设备，攻击者仍可换地址。",
+          "success": "凭据被重置，攻击者失去入口。"
+        },
+        {
+          "name": "数据库外联",
+          "log": "数据库审计：DB-01 出现异常批量导出，单次查询返回 4.2 万条客户记录。",
+          "alert_title": "数据库出现异常批量导出",
+          "alert_level": "高危",
+          "alert_detail": "导出操作使用财务账号会话，目标地址不在白名单内。",
+          "spreading": false,
+          "active_device": "DB-01",
+          "security_cost": 7,
+          "integrity_cost": 16,
+          "reputation_cost": 10,
+          "availability_cost": 0,
+          "device_status": {
+            "PC-01": "感染",
+            "GW-01": "可疑",
+            "DB-01": "可疑"
+          },
+          "clues": [
+            "导出请求来自办公网段，但使用财务账号",
+            "单次查询返回 4.2 万条客户记录，远超日常水平",
+            "目标地址 198.51.100.23 出现在多个告警中"
+          ],
+          "hidden_clue": "数据库备份仍然可用，但攻击者已获取一部分客户数据。",
+          "recommended": [
+            "隔离 DB-01",
+            "封禁来源 IP",
+            "保护备份服务器"
+          ],
+          "wrong_action": "继续只观察不处置，客户数据将在下一回合被完整外泄。",
+          "success": "数据库被隔离，外泄被中止，但部分数据已经流出。",
+          "final_loss": "客户数据被完整导出，监管通报与客户索赔同时到来。"
+        }
+      ],
+      "failure_ending": "data_leak",
+      "failure_costs": {
+        "security": 8,
+        "integrity": 18,
+        "reputation": 12,
+        "availability": 0
+      }
+    },
+    {
+      "id": "EVT-LOGIN-02",
+      "name": "异常登录",
+      "type": "异常登录",
+      "enabled": true,
+      "spawn_turn": 3,
+      "initial_target": "GW-01",
+      "severity": 4,
+      "severity_label": "高危",
+      "account": "ops.admin@example-corp.test",
+      "source_ip": "198.51.100.77",
+      "summary": "运维账号在短时间内在多个地点登录，疑似凭据被复用。",
+      "stages": [
+        {
+          "name": "异地登录",
+          "log": "身份系统记录：运维账号 ops.admin 在上海与新加坡同时登录。",
+          "alert_title": "运维账号异地并发登录",
+          "alert_level": "中危",
+          "alert_detail": "同一账号 6 分钟内出现两个相距 4000 公里的登录会话。",
+          "spreading": false,
+          "active_device": "GW-01",
+          "security_cost": 2,
+          "integrity_cost": 0,
+          "reputation_cost": 0,
+          "availability_cost": 0,
+          "device_status": {
+            "GW-01": "可疑"
+          },
+          "clues": [
+            "登录来源包含 198.51.100.77 与 203.0.113.45",
+            "两次登录使用不同浏览器指纹"
+          ],
+          "hidden_clue": "其中一个会话来自公司 VPN 的旧密钥。",
+          "recommended": [
+            "调查告警",
+            "重置 ops.admin 密码"
+          ],
+          "wrong_action": "不处理会让攻击者获得更多管理权限。",
+          "success": "会话被清除，账号恢复正常。"
+        },
+        {
+          "name": "权限提升",
+          "log": "权限系统记录：ops.admin 被加入临时管理员组。",
+          "alert_title": "运维账号被加入管理员组",
+          "alert_level": "高危",
+          "alert_detail": "该操作发生在非变更窗口，且没有工单记录。",
+          "spreading": true,
+          "active_device": "GW-01",
+          "security_cost": 5,
+          "integrity_cost": 2,
+          "reputation_cost": 2,
+          "availability_cost": 0,
+          "device_status": {
+            "GW-01": "可疑"
+          },
+          "clues": [
+            "变更系统没有对应工单",
+            "操作来源为异地会话"
+          ],
+          "hidden_clue": "攻击者已经可以修改网关策略。",
+          "recommended": [
+            "重置密码",
+            "封禁来源 IP",
+            "检查网关策略"
+          ],
+          "wrong_action": "只改密码而不检查策略，后门可能仍然存在。",
+          "success": "管理员权限被回收。"
+        },
+        {
+          "name": "策略被篡改",
+          "log": "网关审计：出站白名单被新增了一条 198.51.100.0/24 规则。",
+          "alert_title": "网关出站策略被修改",
+          "alert_level": "高危",
+          "alert_detail": "新增规则允许内部服务器访问外部可疑地址段。",
+          "spreading": false,
+          "active_device": "GW-01",
+          "security_cost": 8,
+          "integrity_cost": 5,
+          "reputation_cost": 4,
+          "availability_cost": 0,
+          "device_status": {
+            "GW-01": "感染"
+          },
+          "clues": [
+            "规则由 ops.admin 创建",
+            "创建时间与异地登录时间吻合"
+          ],
+          "hidden_clue": "攻击者正在为数据外泄打开通道。",
+          "recommended": [
+            "隔离网关",
+            "封禁来源 IP",
+            "重置密码"
+          ],
+          "wrong_action": "继续观望会让数据外泄通道保持开启。",
+          "success": "策略被回滚，通道关闭。"
+        }
+      ],
+      "failure_ending": "security_breach",
+      "failure_costs": {
+        "security": 12,
+        "integrity": 4,
+        "reputation": 8,
+        "availability": 6
+      }
+    },
+    {
+      "id": "EVT-RANSOM-03",
+      "name": "模拟勒索软件传播",
+      "type": "模拟勒索软件",
+      "enabled": true,
+      "spawn_turn": 4,
+      "initial_target": "FIN-01",
+      "severity": 5,
+      "severity_label": "极危",
+      "account": "shared.fin@example-corp.test",
+      "source_ip": "192.0.2.150",
+      "summary": "财务终端出现批量文件改名与加密行为，并尝试访问共享目录。",
+      "stages": [
+        {
+          "name": "文件异常改名",
+          "log": "终端检测：FIN-01 在 1 分钟内重命名了 320 个文件，扩展名变为 .locked。",
+          "alert_title": "财务终端批量文件改名",
+          "alert_level": "高危",
+          "alert_detail": "文件扩展名统一变为 .locked，并生成勒索说明文本。",
+          "spreading": false,
+          "active_device": "FIN-01",
+          "security_cost": 3,
+          "integrity_cost": 6,
+          "reputation_cost": 1,
+          "availability_cost": 0,
+          "device_status": {
+            "FIN-01": "感染"
+          },
+          "clues": [
+            "文件扩展名统一变为 .locked",
+            "终端出现异常高强度的磁盘写入"
+          ],
+          "hidden_clue": "样本只做模拟加密，不会破坏真实文件。",
+          "recommended": [
+            "隔离财务终端",
+            "从备份恢复"
+          ],
+          "wrong_action": "先杀毒再隔离会错过阻断传播的窗口。",
+          "success": "终端被隔离，模拟加密停止。"
+        },
+        {
+          "name": "共享目录扩散",
+          "log": "文件服务器记录：FIN-01 尝试写入财务共享目录，多个文件被改名。",
+          "alert_title": "模拟勒索软件尝试扩散",
+          "alert_level": "高危",
+          "alert_detail": "攻击链沿共享目录向数据库服务器所在网段移动。",
+          "spreading": true,
+          "active_device": "FIN-01",
+          "security_cost": 5,
+          "integrity_cost": 12,
+          "reputation_cost": 4,
+          "availability_cost": 4,
+          "device_status": {
+            "FIN-01": "感染",
+            "DB-01": "可疑"
+          },
+          "clues": [
+            "共享目录写入来源为 FIN-01",
+            "数据库备份目录出现访问记录"
+          ],
+          "hidden_clue": "备份服务器尚未被加密，仍有恢复机会。",
+          "recommended": [
+            "隔离 FIN-01",
+            "保护备份服务器",
+            "从备份恢复"
+          ],
+          "wrong_action": "关闭备份服务器会让恢复窗口彻底消失。",
+          "success": "传播被阻断，备份可用。"
+        },
+        {
+          "name": "核心数据被加密",
+          "log": "数据库审计：DB-01 的数据文件出现批量加密特征。",
+          "alert_title": "数据库数据被模拟加密",
+          "alert_level": "极危",
+          "alert_detail": "核心业务数据被加密，服务可用性急剧下降。",
+          "spreading": true,
+          "active_device": "DB-01",
+          "security_cost": 8,
+          "integrity_cost": 20,
+          "reputation_cost": 8,
+          "availability_cost": 8,
+          "device_status": {
+            "FIN-01": "感染",
+            "DB-01": "感染"
+          },
+          "clues": [
+            "数据库文件出现 .locked 扩展名",
+            "业务查询开始大量超时"
+          ],
+          "hidden_clue": "离线备份仍可恢复最近 4 小时的数据。",
+          "recommended": [
+            "保护备份服务器",
+            "从备份恢复",
+            "隔离 DB-01"
+          ],
+          "wrong_action": "直接重启数据库可能造成二次损坏。",
+          "success": "服务从备份恢复，损失被控制在较小范围。",
+          "final_loss": "核心数据被加密且备份被破坏，业务无法恢复。"
+        }
+      ],
+      "failure_ending": "ransomware",
+      "failure_costs": {
+        "security": 5,
+        "integrity": 20,
+        "reputation": 8,
+        "availability": 10
+      }
+    },
+    {
+      "id": "EVT-WEB-04",
+      "name": "Web 服务器流量异常",
+      "type": "Web 流量异常",
+      "enabled": true,
+      "spawn_turn": 5,
+      "initial_target": "WEB-01",
+      "severity": 3,
+      "severity_label": "中危",
+      "account": "svc-web@example-corp.test",
+      "source_ip": "203.0.113.77",
+      "summary": "对外网站出现异常请求峰值，并伴随错误页面信息泄露。",
+      "stages": [
+        {
+          "name": "请求峰值",
+          "log": "网站监控：WEB-01 请求量在 10 分钟内上涨到日常的 6 倍。",
+          "alert_title": "网站请求量异常上涨",
+          "alert_level": "中危",
+          "alert_detail": "请求集中在搜索接口，响应时间明显上升。",
+          "spreading": false,
+          "active_device": "WEB-01",
+          "security_cost": 2,
+          "integrity_cost": 0,
+          "reputation_cost": 1,
+          "availability_cost": 3,
+          "device_status": {
+            "WEB-01": "可疑"
+          },
+          "clues": [
+            "请求集中在搜索接口",
+            "来源地址分散在 203.0.113.0/24"
+          ],
+          "hidden_clue": "其中一部分请求带有异常参数，属于探测行为。",
+          "recommended": [
+            "调查告警",
+            "检查 Web 服务器日志"
+          ],
+          "wrong_action": "直接关闭 Web 服务器会让正常用户无法访问。",
+          "success": "异常请求被限速，网站保持可用。"
+        },
+        {
+          "name": "错误配置暴露",
+          "log": "安全扫描：WEB-01 错误页面泄露了内部数据库地址。",
+          "alert_title": "Web 错误页泄露内部信息",
+          "alert_level": "高危",
+          "alert_detail": "错误页包含数据库内网地址与版本号。",
+          "spreading": true,
+          "active_device": "WEB-01",
+          "security_cost": 5,
+          "integrity_cost": 2,
+          "reputation_cost": 3,
+          "availability_cost": 0,
+          "device_status": {
+            "WEB-01": "可疑"
+          },
+          "clues": [
+            "错误页包含 DB-01 的内网地址",
+            "版本号与已知漏洞匹配"
+          ],
+          "hidden_clue": "攻击者正在尝试利用该版本漏洞。",
+          "recommended": [
+            "安装安全补丁",
+            "调查告警"
+          ],
+          "wrong_action": "只重启服务无法修复配置错误。",
+          "success": "配置修复，信息不再泄露。"
+        },
+        {
+          "name": "数据库被探测",
+          "log": "数据库审计：WEB-01 向 DB-01 发起了大量异常查询。",
+          "alert_title": "Web 服务器异常访问数据库",
+          "alert_level": "高危",
+          "alert_detail": "查询语句包含拼接特征，疑似在探测注入点。",
+          "spreading": false,
+          "active_device": "DB-01",
+          "security_cost": 6,
+          "integrity_cost": 5,
+          "reputation_cost": 4,
+          "availability_cost": 0,
+          "device_status": {
+            "WEB-01": "可疑",
+            "DB-01": "可疑"
+          },
+          "clues": [
+            "查询语句包含拼接特征",
+            "来源为 WEB-01 的服务账号"
+          ],
+          "hidden_clue": "数据库尚未被成功写入。",
+          "recommended": [
+            "隔离 WEB-01",
+            "安装安全补丁",
+            "封禁来源 IP"
+          ],
+          "wrong_action": "放任探测会很快变成成功入侵。",
+          "success": "注入探测被阻断。",
+          "final_loss": "攻击者通过 Web 漏洞写入后门并拖走客户数据。"
+        }
+      ],
+      "failure_ending": "data_leak",
+      "failure_costs": {
+        "security": 6,
+        "integrity": 14,
+        "reputation": 8,
+        "availability": 4
+      }
+    },
+    {
+      "id": "EVT-INSIDER-05",
+      "name": "内部账号异常访问",
+      "type": "内部账号异常访问",
+      "enabled": true,
+      "spawn_turn": 6,
+      "initial_target": "DB-01",
+      "severity": 4,
+      "severity_label": "高危",
+      "account": "zhao.min@example-corp.test",
+      "source_ip": "192.0.2.102",
+      "summary": "离职流程中的账号仍在访问核心数据表，需要确认是否为正常交接。",
+      "stages": [
+        {
+          "name": "异常查询",
+          "log": "数据库审计：账号 zhao.min 在非工作时段查询客户表。",
+          "alert_title": "内部账号非工作时段查询核心数据",
+          "alert_level": "中危",
+          "alert_detail": "该账号属于离职交接名单，但仍可访问客户表。",
+          "spreading": false,
+          "active_device": "DB-01",
+          "security_cost": 2,
+          "integrity_cost": 1,
+          "reputation_cost": 0,
+          "availability_cost": 0,
+          "device_status": {
+            "DB-01": "可疑"
+          },
+          "clues": [
+            "账号属于离职交接名单",
+            "查询发生在 23:40"
+          ],
+          "hidden_clue": "交接文档中并未申请该表的访问权限。",
+          "recommended": [
+            "调查告警",
+            "重置账号密码"
+          ],
+          "wrong_action": "直接认定外部攻击会忽略内部流程问题。",
+          "success": "账号权限被回收。"
+        },
+        {
+          "name": "批量导出",
+          "log": "数据库审计：该账号导出 1.8 万条客户记录到本地终端。",
+          "alert_title": "内部账号批量导出客户数据",
+          "alert_level": "高危",
+          "alert_detail": "导出行为绕过审批流程，目标为个人终端。",
+          "spreading": false,
+          "active_device": "DB-01",
+          "security_cost": 5,
+          "integrity_cost": 4,
+          "reputation_cost": 5,
+          "availability_cost": 0,
+          "device_status": {
+            "DB-01": "可疑",
+            "PC-02": "可疑"
+          },
+          "clues": [
+            "导出没有审批记录",
+            "目标终端为 PC-02"
+          ],
+          "hidden_clue": "数据有可能通过个人邮箱外发。",
+          "recommended": [
+            "重置账号密码",
+            "隔离 PC-02",
+            "封禁来源"
+          ],
+          "wrong_action": "只重置密码而不检查外发渠道，数据仍可能流出。",
+          "success": "导出被中止，数据未外发。"
+        },
+        {
+          "name": "数据外发",
+          "log": "邮件网关：PC-02 向外部地址发送了带有客户数据的压缩包。",
+          "alert_title": "客户数据被外发",
+          "alert_level": "高危",
+          "alert_detail": "压缩包大小与导出记录吻合。",
+          "spreading": false,
+          "active_device": "PC-02",
+          "security_cost": 7,
+          "integrity_cost": 8,
+          "reputation_cost": 10,
+          "availability_cost": 0,
+          "device_status": {
+            "DB-01": "可疑",
+            "PC-02": "感染"
+          },
+          "clues": [
+            "压缩包大小与导出记录吻合",
+            "收件域名为个人邮箱服务"
+          ],
+          "hidden_clue": "外发已经完成，只能做止损。",
+          "recommended": [
+            "隔离 PC-02",
+            "重置账号密码",
+            "保护备份服务器"
+          ],
+          "wrong_action": "此时删除邮件已无法撤回已发送的数据。",
+          "success": "外发被拦截，损失有限。",
+          "final_loss": "客户数据被外发到个人邮箱，面临合规处罚。"
+        }
+      ],
+      "failure_ending": "data_leak",
+      "failure_costs": {
+        "security": 5,
+        "integrity": 14,
+        "reputation": 12,
+        "availability": 0
+      }
+    },
+    {
+      "id": "EVT-ZERODAY-06",
+      "name": "零日漏洞利用",
+      "type": "零日漏洞",
+      "enabled": true,
+      "spawn_turn": 8,
+      "initial_target": "WEB-01",
+      "severity": 5,
+      "severity_label": "极危",
+      "account": "svc-web@example-corp.test",
+      "source_ip": "203.0.113.99",
+      "summary": "对外服务出现针对未公开漏洞的利用尝试，防御规则尚未覆盖。",
+      "spread_condition": "零日攻击会从 Web 服务器横向移动到数据库；必须尽快打补丁或隔离数据库。",
+      "failure_ending": "data_leak",
+      "failure_costs": {
+        "security": 10,
+        "integrity": 20,
+        "reputation": 12,
+        "availability": 6
+      },
+      "stages": [
+        {
+          "name": "异常探测",
+          "log": "WAF 记录：WEB-01 在 10 分钟内收到 37 次畸形请求，特征不在现有规则库中。",
+          "alert_title": "对外服务出现异常探测",
+          "alert_level": "高危",
+          "alert_detail": "请求特征与已知漏洞不匹配，疑似针对未公开漏洞的探测。",
+          "spreading": false,
+          "active_device": "WEB-01",
+          "security_cost": 0,
+          "integrity_cost": 0,
+          "reputation_cost": 0,
+          "availability_cost": 0,
+          "device_status": {
+            "WEB-01": "可疑"
+          },
+          "clues": [
+            "畸形请求集中在图片处理接口",
+            "WAF 规则库没有匹配项",
+            "请求来源 203.0.113.99 首次出现"
+          ],
+          "hidden_clue": "该漏洞没有公开补丁，只能通过临时隔离或缓解措施处理。",
+          "recommended": [
+            "调查告警",
+            "安装安全补丁",
+            "隔离 Web 服务器"
+          ],
+          "wrong_action": "直接重启 Web 服务器不能阻止零日请求继续到来。",
+          "success": "Web 服务完成缓解，零日探测被挡住。"
+        },
+        {
+          "name": "零日利用",
+          "log": "主机检测：WEB-01 的服务进程被注入异常模块，攻击者获得命令执行能力。",
+          "alert_title": "Web 服务器进程异常",
+          "alert_level": "极危",
+          "alert_detail": "服务进程出现未知模块加载，攻击者可能已经获得服务器控制权。",
+          "spreading": true,
+          "active_device": "WEB-01",
+          "security_cost": 6,
+          "integrity_cost": 4,
+          "reputation_cost": 2,
+          "availability_cost": 4,
+          "device_status": {
+            "WEB-01": "感染"
+          },
+          "clues": [
+            "服务进程加载了未知模块",
+            "WEB-01 向 203.0.113.99 建立反向连接",
+            "攻击者开始扫描内网数据库端口"
+          ],
+          "hidden_clue": "补丁尚未发布，隔离是唯一可靠的阻断手段。",
+          "recommended": [
+            "隔离 Web 服务器",
+            "封禁来源 IP",
+            "保护备份服务器"
+          ],
+          "wrong_action": "只封禁来源 IP 无法清除服务器上的控制模块。",
+          "success": "WEB-01 被隔离，零日利用链被切断。"
+        },
+        {
+          "name": "横向移动到数据库",
+          "log": "数据库审计：DB-01 收到来自 WEB-01 的异常查询，包含提权尝试。",
+          "alert_title": "数据库出现零日横向移动",
+          "alert_level": "极危",
+          "alert_detail": "攻击者利用 Web 服务器作为跳板，尝试读取核心客户表。",
+          "spreading": true,
+          "active_device": "DB-01",
+          "security_cost": 8,
+          "integrity_cost": 12,
+          "reputation_cost": 8,
+          "availability_cost": 6,
+          "device_status": {
+            "WEB-01": "感染",
+            "DB-01": "可疑"
+          },
+          "clues": [
+            "DB-01 的连接来源是 WEB-01",
+            "查询包含提权语句",
+            "攻击者已经读取了客户表的表结构"
+          ],
+          "hidden_clue": "数据库备份仍然可用，但必须立刻隔离 DB-01。",
+          "recommended": [
+            "隔离数据库",
+            "封禁来源 IP",
+            "从备份恢复"
+          ],
+          "wrong_action": "继续观察会让攻击者在下一回合导出完整客户数据。",
+          "success": "数据库被隔离，零日横向移动被阻止。",
+          "final_loss": "攻击者利用零日漏洞导出核心客户数据并留下后门。"
+        }
+      ]
+    }
+  ],
+  "false_positive_alerts": [
+    {
+      "title": "多次登录失败",
+      "level": "中危",
+      "target": "WEB-01",
+      "source_ip": "203.0.113.77",
+      "account": "svc-web@example-corp.test",
+      "detail": "30 分钟内出现 42 次 401 响应，来源为合作方接口地址。",
+      "conclusion": "合作方仍在使用旧密钥重试，属于正常业务行为，不是攻击。"
+    },
+    {
+      "title": "备份流量异常",
+      "level": "低危",
+      "target": "BAK-01",
+      "source_ip": "",
+      "account": "backup@example-corp.test",
+      "detail": "夜间备份占用带宽达到日常的 3 倍。",
+      "conclusion": "备份窗口调整属于计划内任务，带宽占用会在 20 分钟内恢复。"
+    },
+    {
+      "title": "终端发现可疑进程",
+      "level": "高危",
+      "target": "PC-02",
+      "source_ip": "",
+      "account": "wang.qiang@example-corp.test",
+      "detail": "终端上报一个未知签名的可执行文件。",
+      "conclusion": "这是 IT 部门推送的补丁安装程序，因未及时加入白名单而误报。"
+    }
+  ],
+  "background_logs": [
+    {
+      "category": "邮件",
+      "text": "邮件网关完成垃圾邮件扫描，拦截 {n} 封推广邮件。"
+    },
+    {
+      "category": "登录",
+      "text": "{account} 通过 VPN 从 192.0.2.{n} 登录成功。"
+    },
+    {
+      "category": "网络",
+      "text": "办公网关出站流量 {n} Mbps，处于正常区间。"
+    },
+    {
+      "category": "系统",
+      "text": "备份任务完成：DB-01 增量备份写入 BAK-01。"
+    },
+    {
+      "category": "网络",
+      "text": "Web 服务器 203.0.113.10 平均响应时间 {n} ms。"
+    },
+    {
+      "category": "登录",
+      "text": "{account} 的密码将在 {n} 天后过期。"
+    },
+    {
+      "category": "系统",
+      "text": "终端补丁检查完成，{n} 台设备需要重启。"
+    },
+    {
+      "category": "邮件",
+      "text": "邮件队列清理完成，延迟回退到 {n} 秒。"
+    }
+  ],
+  "campaigns": [
+    {
+      "id": "CAM-NIGHTJACK",
+      "name": "夜鸦行动",
+      "actor": "APT-夜鸦",
+      "description": "从一封伪造付款邮件起步的内网渗透：钓鱼投递 → 异常登录提权 → 内部账号批量导出。三段是同一个人做的。",
+      "members": ["EVT-PHISH-01", "EVT-LOGIN-02", "EVT-INSIDER-05"],
+      "momentum_threshold": 3,
+      "actor_style": "stealth",
+      "isolation_tolerance": 2,
+      "personality": "偏好未调查的入口和可复用凭据；发现大量设备被隔离时会降低活动强度，等待隔离解除，转向前会留下登录或探测线索。",
+      "reveal": "情报：钓鱼邮件、异地登录与内部批量导出出自同一攻击者「APT-夜鸦」。它靠“你顾不过来”推进，而不是靠新漏洞——压制任意一环都能拖慢整条链。"
+    },
+    {
+      "id": "CAM-CINDER",
+      "name": "灰烬行动",
+      "actor": "灰烬漏洞团伙",
+      "description": "外部团伙盯着对外 Web 资产：流量异常探测 → 零日利用 → 横向进入数据库。",
+      "members": ["EVT-WEB-04", "EVT-ZERODAY-06"],
+      "momentum_threshold": 2,
+      "actor_style": "aggressive",
+      "prefer_unpatched": true,
+      "personality": "偏好在线、未打补丁、高价值的对外资产；遇到已隔离或已打补丁的目标会转向，但转向前会留下可观察的探测流量。",
+      "reveal": "情报：Web 流量异常与随后的零日利用来自同一团伙「灰烬」。它们会等你把注意力放在别处时再动手。"
+    }
+  ]
+}

@@ -1,0 +1,483 @@
+{
+  "version": 3,
+  "note": "hint 只写玩家能合理预知的直接成本；hidden_effects 与 delayed 在结算/延迟回合解释。condition 由游戏内条件解释器求值，不使用 eval。kind=life 的条目是生活场景（体力/心情/家庭），effects 里额外支持 energy/mood/family/action_points。",
+  "decisions": [
+    {
+      "id": "customer_pressure",
+      "turn": 4,
+      "title": "客户施压",
+      "prompt": "最大的客户发现网站响应变慢，项目经理要求你“先把服务稳住”，否则就投诉到公司高层。此时安全告警仍在增长。",
+      "choices": [
+        {
+          "label": "关闭搜索接口，优先排查",
+          "hint": "可用性 -8",
+          "effects": {
+            "availability": -8
+          },
+          "hidden_effects": {
+            "security": 5
+          },
+          "delayed": [
+            {
+              "after_turns": 2,
+              "condition": {
+                "active_events_at_least": 2
+              },
+              "effects": {
+                "security": -3
+              },
+              "text": "关闭接口挡住了搜索探测，但攻击者转向了未受保护的服务；根因未除。",
+              "else_effects": {
+                "security": 2
+              },
+              "else_text": "关闭接口后没有新的探测，排查窗口被争取到了。"
+            }
+          ],
+          "result": "搜索接口短暂下线，异常请求被挡住，但客户在群里连续追问了三次。"
+        },
+        {
+          "label": "保持在线，只加强监控",
+          "hint": "声誉 +3",
+          "effects": {
+            "reputation": 3
+          },
+          "hidden_effects": {
+            "security": -2
+          },
+          "delayed": [
+            {
+              "after_turns": 2,
+              "condition": {
+                "active_events_at_least": 3
+              },
+              "effects": {
+                "security": -4,
+                "reputation": -2
+              },
+              "text": "攻击仍在扩散，客户开始追问异常流量；保持在线换来了短期信任，却放大了暴露面。",
+              "else_effects": {
+                "security": 1
+              },
+              "else_text": "业务保持在线，攻击也没有继续扩大；这次观察是值得的。"
+            }
+          ],
+          "result": "服务没有中断，客户满意；但攻击面仍然暴露，安全团队只能继续观察。"
+        }
+      ],
+      "speaker": "项目经理 · 周航"
+    },
+    {
+      "id": "media_rumor",
+      "turn": 7,
+      "title": "媒体询问",
+      "prompt": "一家行业媒体发来邮件，询问公司是否发生数据泄露。公关部门希望你给一个“既不承认也不否认”的回复，而安全团队需要时间确认损失范围。",
+      "choices": [
+        {
+          "label": "主动披露并安抚客户",
+          "hint": "资金 -120，声誉 +5",
+          "effects": {
+            "funds": -120,
+            "reputation": 5
+          },
+          "hidden_effects": {
+            "security": 2
+          },
+          "delayed": [
+            {
+              "after_turns": 3,
+              "condition": {
+                "data_leak": true
+              },
+              "effects": {
+                "reputation": -4
+              },
+              "text": "披露后确认仍有数据外泄，客户追问细节，信任二次受损。",
+              "else_effects": {
+                "security": 1
+              },
+              "else_text": "提前沟通稳住了客户，也没有出现新的泄露证据。"
+            }
+          ],
+          "result": "公司发布简短声明并启动客户沟通，短期成本增加，但信任没有崩塌。"
+        },
+        {
+          "label": "暂不回应，集中排查",
+          "hint": "声誉 -4",
+          "effects": {
+            "reputation": -4
+          },
+          "hidden_effects": {
+            "security": 3
+          },
+          "delayed": [
+            {
+              "after_turns": 2,
+              "condition": {
+                "data_leak": true
+              },
+              "effects": {
+                "reputation": -5
+              },
+              "text": "媒体自行报道了“疑似泄露”，公关只能被动应对。",
+              "else_effects": {
+                "security": 1
+              },
+              "else_text": "排查没有发现外泄证据，沉默没有造成进一步损失。"
+            }
+          ],
+          "result": "团队把全部精力放在排查上，媒体的报道在第二天变成了质疑。"
+        }
+      ],
+      "speaker": "公关负责人 · 林岚"
+    },
+    {
+      "id": "service_tradeoff",
+      "turn": 5,
+      "title": "高风险服务窗口",
+      "prompt": "运维发现对外服务附近出现异常流量，但还没有确认攻击是否已经进入内网。你可以立即关停、限流观察，或者保持在线集中调查。三个选择都有代价。",
+      "choices": [
+        {
+          "label": "立即关闭高风险服务",
+          "hint": "可用性 -12",
+          "effects": {
+            "availability": -12
+          },
+          "hidden_effects": {
+            "security": 4
+          },
+          "delayed": [
+            {
+              "after_turns": 2,
+              "condition": {
+                "active_events_at_least": 2
+              },
+              "effects": {
+                "security": 2
+              },
+              "text": "关闭窗口压住了扩散，攻击者转向未被暴露的资产；整体节奏被拖慢。",
+              "else_effects": {
+                "reputation": -5
+              },
+              "else_text": "没有发现后续攻击，客户投诉停服；这是一次过度防御。"
+            }
+          ],
+          "result": "高风险服务被关闭，安全团队获得了排查窗口，但客户开始抱怨不可用。"
+        },
+        {
+          "label": "限流并继续观察",
+          "hint": "资金 -40，可用性 -4",
+          "effects": {
+            "funds": -40,
+            "availability": -4
+          },
+          "hidden_effects": {
+            "security": 1
+          },
+          "delayed": [
+            {
+              "after_turns": 2,
+              "condition": {
+                "threat_at_least": 3
+              },
+              "effects": {
+                "security": -3
+              },
+              "text": "限流没有挡住横向移动；观察窗口被攻击者利用，攻击进入了更深的阶段。",
+              "else_effects": {
+                "security": 2
+              },
+              "else_text": "限流把异常流量压了下去，核心业务没有受到影响。"
+            }
+          ],
+          "result": "对外服务被限流，异常流量下降，但运维需要持续盯住指标。"
+        },
+        {
+          "label": "保持在线，集中调查",
+          "hint": "声誉 +2",
+          "effects": {
+            "reputation": 2
+          },
+          "hidden_effects": {
+            "security": -2
+          },
+          "delayed": [
+            {
+              "after_turns": 2,
+              "condition": {
+                "active_events_at_least": 1
+              },
+              "effects": {
+                "security": -4,
+                "availability": -4
+              },
+              "text": "集中调查没有及时控制服务，攻击影响了对外业务；在线换来的时间被攻击者用掉了。",
+              "else_effects": {
+                "security": 3
+              },
+              "else_text": "调查确认只是虚惊，业务保持在线，客户没有感知到中断。"
+            }
+          ],
+          "result": "服务保持在线，团队把精力放到调查上；风险仍在，但客户暂时没有投诉。"
+        }
+      ],
+      "speaker": "IT 运维 · 阿哲"
+    },
+    {
+      "id": "life_payday",
+      "turn": 2,
+      "kind": "life",
+      "title": "工资到账",
+      "prompt": "工资到账短信弹出来的时候，你正盯着满屏告警。数字比上个月少了两百，备注写着“绩效系数 0.95”。手机紧接着又弹一条：房东提醒下季度房租。值班室只剩服务器风扇的声音。",
+      "speaker": "银行短信 · 22:47",
+      "choices": [
+        {
+          "label": "先给家里转两千",
+          "hint": "家庭 +14，心情 +3",
+          "effects": {
+            "family": 14,
+            "mood": 3
+          },
+          "result": "转账成功的提示音很小，你还是听见了。妈妈回了一句：够不够花，别老熬夜。你把手机扣在桌上，继续看日志。"
+        },
+        {
+          "label": "点一份贵的宵夜，犒劳自己",
+          "hint": "资金 -60，心情 +12，体力 +8",
+          "effects": {
+            "funds": -60,
+            "mood": 12,
+            "energy": 8
+          },
+          "delayed": [
+            {
+              "after_turns": 2,
+              "condition": {
+                "energy_below": 35
+              },
+              "effects": {
+                "energy": 6
+              },
+              "text": "凌晨一点多最困的时候，胃里那点烧烤的热量救了你一次：手没抖，鼠标点对了设备。",
+              "else_effects": {
+                "mood": 2
+              },
+              "else_text": "宵夜的钱花得有点肉疼，但一整晚心情都不算太差。"
+            }
+          ],
+          "result": "烧烤和奶茶二十五分钟后送到。你一边吃一边盯告警，其实没尝出味道，但胃里暖和了。"
+        },
+        {
+          "label": "先不动，这月得攒钱",
+          "hint": "心情 -4，家庭 -2",
+          "effects": {
+            "mood": -4,
+            "family": -2
+          },
+          "result": "你把手机翻过去，继续看告警。屏幕反光里，黑眼圈比上个月深。"
+        }
+      ]
+    },
+    {
+      "id": "life_boss_angry",
+      "turn": 3,
+      "kind": "life",
+      "title": "老板在群里发火了",
+      "prompt": "23:58，最大的客户在群里问“到底好了没有”。经理 @ 你：「今晚就你一个人？这点事要多久？」语音条里他显然也没睡。群里有 12 个人在看。",
+      "speaker": "部门经理 · 陈锋（企业微信）",
+      "choices": [
+        {
+          "label": "如实汇报进度，把还差什么说清楚",
+          "hint": "声誉 +4，心情 -8",
+          "effects": {
+            "reputation": 4,
+            "mood": -8
+          },
+          "hidden_effects": {
+            "security": 2
+          },
+          "delayed": [
+            {
+              "after_turns": 2,
+              "condition": {
+                "active_events_at_least": 2
+              },
+              "effects": {
+                "reputation": -3
+              },
+              "text": "经理嫌你动作慢，又在群里追了一次进度；但至少他知道你在做什么，没有再越级找人。",
+              "else_effects": {
+                "reputation": 4
+              },
+              "else_text": "经理没再追问。两点多，他在群里回了句“辛苦”，还让行政留了份夜宵。"
+            }
+          ],
+          "result": "你在群里发了三段话：当前处置、还差什么、预计几点。有人回了个“收到”，压力稍微散了点。"
+        },
+        {
+          "label": "拍胸脯：天亮前全部搞定",
+          "hint": "声誉 +8，心情 -3",
+          "effects": {
+            "reputation": 8,
+            "mood": -3
+          },
+          "delayed": [
+            {
+              "after_turns": 2,
+              "condition": {
+                "active_events_at_least": 2
+              },
+              "effects": {
+                "reputation": -12,
+                "mood": -4
+              },
+              "text": "承诺没有兑现。02:10，经理发来一句：“你昨晚不是说能搞定？”",
+              "else_effects": {
+                "reputation": 3
+              },
+              "else_text": "局面被压住了。经理在群里回了个“可以”，你把这句话截图存了下来。"
+            }
+          ],
+          "result": "群里立刻安静下来，客户也回了“那我们等”。你看着自己发出去的那句话，心里有点发虚。"
+        },
+        {
+          "label": "顶回去：我一个人值夜班，你要我怎样",
+          "hint": "心情 +10，声誉 -8",
+          "effects": {
+            "reputation": -8,
+            "mood": 10
+          },
+          "result": "群里安静了半分钟。经理没再说话，但你很清楚，这句话会被记住。"
+        }
+      ]
+    },
+    {
+      "id": "life_family_call",
+      "turn": 6,
+      "kind": "life",
+      "title": "家里打来了视频",
+      "prompt": "03:12，视频铃声响起。孩子在镜头外喊“什么时候回来”，爱人把手机举高了一点，说“就一分钟”。屏幕上同时跳出一条新的高危告警。",
+      "speaker": "家里 · 微信视频",
+      "choices": [
+        {
+          "label": "接三分钟，哄哄孩子",
+          "hint": "行动点 -1，家庭 +16，心情 +6",
+          "effects": {
+            "action_points": -1,
+            "family": 16,
+            "mood": 6
+          },
+          "result": "孩子举着画给你看：一个很大的太阳，三个小人。你答应周末去公园，然后挂断，回到告警里。"
+        },
+        {
+          "label": "挂掉，回一句「在开会」",
+          "hint": "家庭 -10，心情 -6",
+          "effects": {
+            "family": -10,
+            "mood": -6
+          },
+          "hidden_effects": {
+            "security": 1
+          },
+          "result": "视频挂断前，孩子举着的画只露出一个角。你把手机静音，继续处置。"
+        },
+        {
+          "label": "开着视频，一边陪孩子一边处置",
+          "hint": "行动点 -2，家庭 +20，心情 +8，安全 -1",
+          "effects": {
+            "action_points": -2,
+            "family": 20,
+            "mood": 8,
+            "security": -1
+          },
+          "result": "孩子画完整张画，你也把告警处置完了，只是慢了半拍。挂断时爱人说：“你眼睛都红了。”"
+        }
+      ]
+    },
+    {
+      "id": "life_go_home",
+      "turn": 9,
+      "kind": "life",
+      "title": "天快亮了，外面在下雨",
+      "prompt": "早班的人还有一个小时到岗，窗外下起了雨。你可以打车回家睡一会儿，也可以在工位上趴二十分钟，或者就这么撑到早会。",
+      "speaker": "窗外 · 06:10",
+      "choices": [
+        {
+          "label": "打车回家，睡够两小时",
+          "hint": "资金 -70，体力 +26，家庭 +8，安全 -4",
+          "effects": {
+            "funds": -70,
+            "energy": 26,
+            "family": 8,
+            "mood": 5,
+            "security": -4
+          },
+          "result": "锁门前你回头看了一眼大屏。家里的被子是凉的，但你几乎沾床就睡着了。"
+        },
+        {
+          "label": "在工位趴二十分钟",
+          "hint": "体力 +12，心情 +2",
+          "effects": {
+            "energy": 12,
+            "mood": 2
+          },
+          "result": "你定了二十分钟的闹钟，醒来时脸上印着键盘的格子。洗把脸，还能撑。"
+        },
+        {
+          "label": "硬撑到早会",
+          "hint": "体力 -10，心情 -4，声誉 +3",
+          "effects": {
+            "energy": -10,
+            "mood": -4,
+            "reputation": 3
+          },
+          "result": "你把咖啡喝到了杯底，把最后两条告警也清掉了。天亮的时候，手有点抖。"
+        }
+      ]
+    },
+    {
+      "id": "life_meeting",
+      "turn": 10,
+      "kind": "life",
+      "title": "07:40 的早会",
+      "prompt": "经理把晨会提前到 07:40。你要在会上复盘这一夜：说多少、怎么说，会留在这家公司对你的印象里。",
+      "speaker": "会议室 · 早班同事",
+      "choices": [
+        {
+          "label": "把处置、误判和还没解决的都讲清楚",
+          "hint": "声誉 +6，心情 -5",
+          "effects": {
+            "reputation": 6,
+            "mood": -5
+          },
+          "hidden_effects": {
+            "security": 2
+          },
+          "result": "你讲了十一分钟，包括两次误判。经理没打断，最后只说了一句：“下次别一个人扛。”"
+        },
+        {
+          "label": "只讲做得漂亮的部分",
+          "hint": "声誉 +9，心情 +2",
+          "effects": {
+            "reputation": 9,
+            "mood": 2
+          },
+          "hidden_effects": {
+            "security": -2
+          },
+          "result": "会议室里有人点头。散会时，经理看了你一眼，没说话。"
+        },
+        {
+          "label": "先道歉，再把复盘写成文档中午前发",
+          "hint": "声誉 +4，体力 -6",
+          "effects": {
+            "reputation": 4,
+            "energy": -6
+          },
+          "hidden_effects": {
+            "security": 1
+          },
+          "result": "你把没做完的部分写进文档，标注了负责人和截止时间。散会时天已经全亮了。"
+        }
+      ]
+    }
+  ]
+}
