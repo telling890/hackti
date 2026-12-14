@@ -241,7 +241,7 @@ test('回合用尽后拒绝继续', () => {
   for (let index = 0; index <= engine.world.maxTicks; index += 1) {
     engine.run('nmap -sV 203.0.113.10');
   }
-  assert.match(text(engine.run('nmap -sV 203.0.113.10')), /回合用完/);
+  assert.match(text(engine.run('nmap -sV 203.0.113.10')), /回合用完|蓝队/);
 });
 
 test('status 与 help', () => {

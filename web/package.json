@@ -1,18 +1,14 @@
 {
   "name": "hackti-web",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "HACKTI 网页版：无构建步骤的网络攻防沙盒，复用桌面版 data/*.json。",
+  "description": "HACKTI 网页版：终端优先的红队行动游戏。",
   "scripts": {
     "build:data": "node tools/build-data.mjs",
-    "test": "node tests/logic.test.mjs && node tests/zscript.test.mjs && node tools/browser-smoke.mjs && node tools/browser-terminal.mjs && node tools/browser-script.mjs && node tools/browser-depth.mjs",
-    "test:logic": "node tests/logic.test.mjs && node tests/zscript.test.mjs && node tests/defense.test.mjs",
-    "test:browser": "node tools/browser-smoke.mjs && node tools/browser-terminal.mjs && node tools/browser-script.mjs && node tools/browser-flow.mjs && node tools/browser-extra.mjs && node tools/browser-audio.mjs && node tools/browser-depth.mjs && node tools/browser-theme.mjs && node tools/browser-feel.mjs",
-    "test:feel": "node tools/browser-feel.mjs",
-    "test:audio": "node tools/browser-audio.mjs",
-    "test:theme": "node tools/browser-theme.mjs",
-    "test:docs": "node tools/browser-docs-theme.mjs"
+    "test": "node tests/range.test.mjs && node tools/browser-app.mjs",
+    "test:engine": "node tests/range.test.mjs",
+    "test:browser": "node tools/browser-app.mjs"
   },
   "engines": {
     "node": ">=18"

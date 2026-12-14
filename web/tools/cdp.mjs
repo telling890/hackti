@@ -30,7 +30,7 @@ export async function openSession(options = {}) {
   const height = options.height || 900;
   const mobile = Boolean(options.mobile);
   const port = 9200 + Math.floor(Math.random() * 500);
-  const profile = join(tmpdir(), `zdd-flow-${Date.now()}`);
+  const profile = join(tmpdir(), `hackti-cdp-${Date.now()}`);
   const pagePath = options.page ? resolve(root, options.page) : join(root, 'index.html');
   const url = `file:///${pagePath.replace(/\\/g, '/')}`;
   const browser = spawn(browserPath, [
@@ -141,7 +141,7 @@ export async function openSession(options = {}) {
       return;
     }
     for (let attempt = 0; attempt < 50; attempt += 1) {
-      const ready = await evaluate(`document.readyState === 'complete' && document.getElementById('metrics') && document.getElementById('metrics').children.length > 0`);
+      const ready = await evaluate(`document.readyState === 'complete' && Boolean(window.__hackti || (document.getElementById('term-screen') && document.getElementById('term-screen').children.length))`);
       if (ready) return;
       await sleep(200);
     }

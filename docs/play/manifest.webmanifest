@@ -1,14 +1,14 @@
 {
   "name": "HACKTI · 网络攻防实验室",
   "short_name": "HACKTI",
-  "description": "可操作的网络攻防沙盒：红蓝靶场 + 10 回合防御值班。所有目标、账号、漏洞均为虚构。",
+  "description": "HACKTI：终端优先的红队行动游戏。选合同、侦察、打进去、拿 flag，再切蓝队复盘。所有目标与账号均为虚构。",
   "lang": "zh-CN",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
-  "background_color": "#090d14",
-  "theme_color": "#090d14",
+  "background_color": "#050806",
+  "theme_color": "#050806",
   "categories": ["games", "education"],
   "icons": [
     {

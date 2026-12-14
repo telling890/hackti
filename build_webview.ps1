@@ -1,4 +1,4 @@
-# 打包「桌面完整版」：WebView2 原生窗口 + 和网页版同一套 UI（终端 / 剧本 / 生活线 / 教程）。
+# 打包「桌面完整版」：WebView2 原生窗口 + 和网页版同一套 UI（终端 / 合同 / HUD）。
 #
 # 用法（在项目根目录）：
 #   powershell -ExecutionPolicy Bypass -File .\build_webview.ps1
@@ -87,4 +87,3 @@ Write-Host "  可执行文件：$finalExe"
 Write-Host "  大小：$size MB"
 Write-Host "  SHA256：$hash"
 Write-Host "  需要 Windows 10/11 自带的 WebView2 运行时（Edge 同源）。" -ForegroundColor Yellow
-

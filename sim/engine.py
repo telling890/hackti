@@ -17,7 +17,7 @@ from typing import Any, Callable
 from urllib.parse import parse_qs, urlparse
 
 from sim.world import World, build_world, load_missions
-from systems.console import Line, out
+from sim.line import Line, out
 
 
 class RangeEngine:
@@ -131,6 +131,11 @@ class RangeEngine:
     def _ended(self) -> list[Line] | None:
         if self.world.flag_read:
             return [out("flag 已经拿到。输入 debrief 复盘，或 persona blue 切到防守方。", "ok")]
+        if self.world.detection >= 100:
+            return [
+                out("蓝队已经封禁了你的来源 IP，行动暴露。输入 debrief 复盘。", "err"),
+                out("提示：扫描、爆破、上传都会让怀疑度上升；quiet 一点。", "hint"),
+            ]
         if self.world.tick > self.world.max_ticks:
             return [out("回合用完了。输入 debrief 复盘。", "warn")]
         return None
@@ -221,6 +226,7 @@ class RangeEngine:
         lines = [
             out(f"任务 {w.code} · {w.name}（{w.difficulty}）", "head"),
             out(f"回合 {min(w.tick, w.max_ticks)}/{w.max_ticks}  ·  {w.clock}  ·  身份 {w.persona}"),
+            out(f"蓝队怀疑度 {w.detection}%  ·  告警 {len(w.alerts)} 条"),
             out(f"当前 shell：{host}（{w.shell_user}）  目录 {w.cwd}"),
             out(f"告警 {len(w.alerts)} 条 · 失败 {w.failed} 次 · webshell {shell}"),
             out(f"防火墙规则 {len(w.firewall)} 条 · WAF 规则 {len(w.waf_rules)} 条 · 上传点补丁 {'已装' if w.patched_upload else '未装'}"),
@@ -316,9 +322,17 @@ class RangeEngine:
 
     def cmd_debrief(self, args: list[str]) -> list[Line]:
         w = self.world
+        if w.flag_read:
+            outcome = "拿到 flag"
+        elif w.detection >= 100:
+            outcome = "被蓝队封禁"
+        elif w.tick > w.max_ticks:
+            outcome = "超时"
+        else:
+            outcome = "未拿到"
         lines = [
             out("复盘 · 红蓝靶场", "head"),
-            out(f"结果：{'拿到 flag' if w.flag_read else '未拿到'} · {w.grade()} · 得分 {w.score()}", "ok" if w.flag_read else "warn"),
+            out(f"结果：{outcome} · {w.grade()} · 得分 {w.score()}", "ok" if w.flag_read else "warn"),
             out(f"用了 {min(w.tick - 1, w.max_ticks)}/{w.max_ticks} 回合 · 告警 {len(w.alerts)} 条 · 失败 {w.failed} 次"),
         ]
         if w.flag_value:

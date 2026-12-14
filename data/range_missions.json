@@ -6,6 +6,13 @@
       "code": "01",
       "name": "上传点",
       "difficulty": "入门",
+      "requires_any": [],
+      "contract": "客户给了一个对外 Web 的测试授权。上传点没有做扩展名校验，数据库只在 Web 内网可达。拿到 prod.secrets 里的 flag，别把整个站点打崩。",
+      "objectives": [
+        "拿到 DB-01 / prod.secrets 里的 flag",
+        "蓝队怀疑度低于 100%"
+      ],
+      "hint": "nmap 之后看 80；gobuster 找 /upload.php；hydra 和上传点都能当入口。",
       "briefing": "目标：从 Web 上传点打进去，拿到数据库里的 flag。\n先 nmap 看入口，再 gobuster 找路径；弱口令和上传点都可能是门。\n输入 missions 看全部任务；mission upload 重开本任务。",
       "max_ticks": 10,
       "objective": {
@@ -78,6 +85,13 @@
       "code": "02",
       "name": "弱口令",
       "difficulty": "入门",
+      "requires_any": [],
+      "contract": "这台跳板机只暴露了 SSH，但运维把默认口令留在了上面。拿到 admin 家目录里的 flag 就算完成。",
+      "objectives": [
+        "拿到 WEB-01 / /home/admin/flag.txt",
+        "蓝队怀疑度低于 100%"
+      ],
+      "hint": "22 端口是唯一入口；hydra 试 admin；登进去之后 cat。",
       "briefing": "目标：不碰 Web，只靠 SSH 弱口令登进去，拿到 admin 家目录里的 flag。\n先 nmap 确认 22 端口，再 hydra 试弱口令；登进去后 cat 文件。\n输入 missions 看全部任务；mission weak-ssh 重开本任务。",
       "max_ticks": 8,
       "objective": {
@@ -127,6 +141,13 @@
       "code": "03",
       "name": "三跳横向",
       "difficulty": "进阶",
+      "requires_any": ["upload", "weak-ssh"],
+      "contract": "从一台暴露的办公终端出发，先拿 PC，再把 PC 当跳板进内网 Web，最后摸到数据库。每一跳都要重新拿凭据。",
+      "objectives": [
+        "拿到 DB-01 / prod.secrets 里的 flag",
+        "蓝队怀疑度低于 100%"
+      ],
+      "hint": "PC-01 是唯一暴露面；在 PC 上继续 nmap 10.0.1.20；exit 可以回攻击机。",
       "briefing": "目标：从一台暴露的办公终端出发，横向到 Web，再进数据库。\nPC-01 只暴露 SSH；WEB-01 和 DB-01 都不在公网。先拿 PC，再把 PC 当跳板。\n提示：nmap / hydra / ssh 可以在当前 shell 所在主机上继续用；exit 回到攻击机。",
       "max_ticks": 12,
       "objective": {

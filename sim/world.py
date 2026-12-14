@@ -365,7 +365,13 @@ class World:
 
     @property
     def is_over(self) -> bool:
-        return self.flag_read or self.tick > self.max_ticks
+        return self.flag_read or self.tick > self.max_ticks or self.detection >= 100
+
+    @property
+    def detection(self) -> int:
+        """蓝队怀疑度：告警越多、动作越多，越容易被封。"""
+        value = len(self.alerts) * 18 + max(0, self.actions - 2) * 3
+        return max(0, min(100, value))
 
     def advance(self, cost: int = 1) -> None:
         self.last_tick = self.tick

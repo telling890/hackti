@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """HACKTI · 桌面完整版（WebView2 原生窗口）。
 
-直接用和网页版同一套 UI：处置终端、自动化剧本、生活线、教程、主题全部一致。
+直接用和网页版同一套 UI：终端、合同、任务 HUD、复盘全部一致。
 本地起一个只读静态服务，窗口只显示游戏界面，不经过浏览器地址栏。
 """
 from __future__ import annotations
@@ -167,5 +167,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-
 

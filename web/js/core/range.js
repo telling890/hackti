@@ -322,7 +322,11 @@
     }
 
     get isOver() {
-      return this.flagRead || this.tick > this.maxTicks;
+      return this.flagRead || this.tick > this.maxTicks || this.detection >= 100;
+    }
+
+    get detection() {
+      return Math.max(0, Math.min(100, this.alerts.length * 18 + Math.max(0, this.actions - 2) * 3));
     }
 
     advance(cost) {
@@ -456,6 +460,12 @@
       if (this.world.flagRead) {
         return [line('flag 已经拿到。输入 debrief 复盘，或 persona blue 切到防守方。', 'ok')];
       }
+      if (this.world.detection >= 100) {
+        return [
+          line('蓝队已经封禁了你的来源 IP，行动暴露。输入 debrief 复盘。', 'err'),
+          line('提示：扫描、爆破、上传都会让怀疑度上升；quiet 一点。', 'hint'),
+        ];
+      }
       if (this.world.tick > this.world.maxTicks) {
         return [line('回合用完了。输入 debrief 复盘。', 'warn')];
       }
@@ -533,6 +543,7 @@
       const shell = !w.shellUploaded ? '无' : (w.shellDead ? '已失效' : '存活');
       return [
         line(`回合 ${Math.min(w.tick, w.maxTicks)}/${w.maxTicks}  ·  ${w.clock}  ·  身份 ${w.persona}`, 'head'),
+        line(`蓝队怀疑度 ${w.detection}%  ·  告警 ${w.alerts.length} 条`),
         line(`当前 shell：${w.shellHost}（${w.shellUser}）  目录 ${w.cwd}`),
         line(`告警 ${w.alerts.length} 条 · 失败 ${w.failed} 次 · webshell ${shell}`),
         line(`防火墙 ${w.firewall.length} 条 · WAF ${w.wafRules.length} 条 · 上传点补丁 ${w.patchedUpload ? '已装' : '未装'}`),
@@ -623,9 +634,10 @@
 
     cmdDebrief() {
       const w = this.world;
+      const outcome = w.flagRead ? '拿到 flag' : (w.detection >= 100 ? '被蓝队封禁' : (w.tick > w.maxTicks ? '超时' : '未拿到'));
       const out = [
         line('复盘 · 红蓝靶场', 'head'),
-        line(`结果：${w.flagRead ? '拿到 flag' : '未拿到'} · ${w.grade()} · 得分 ${w.score()}`, w.flagRead ? 'ok' : 'warn'),
+        line(`结果：${outcome} · ${w.grade()} · 得分 ${w.score()}`, w.flagRead ? 'ok' : 'warn'),
         line(`用了 ${Math.min(w.tick - 1, w.maxTicks)}/${w.maxTicks} 回合 · 告警 ${w.alerts.length} 条 · 失败 ${w.failed} 次`),
       ];
       if (w.flagValue) out.push(line(`flag：${w.flagValue}`, 'ok'));
