@@ -1,7 +1,7 @@
 {
-  "name": "零日值班 · 网络安全防御模拟器",
-  "short_name": "零日值班",
-  "description": "回合制网络安全防御模拟：10 个回合、6 条攻击链，守住虚构公司云栖示例科技。",
+  "name": "HACKTI · 网络攻防实验室",
+  "short_name": "HACKTI",
+  "description": "可操作的网络攻防沙盒：红蓝靶场 + 10 回合防御值班。所有目标、账号、漏洞均为虚构。",
   "lang": "zh-CN",
   "start_url": "./index.html",
   "scope": "./",

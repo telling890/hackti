@@ -8,7 +8,7 @@
 */
 'use strict';
 
-const VERSION = 'zdd-v1.9.0-1';
+const VERSION = 'hackti-v1.0.0-1';
 const SHELL = [
   './',
   './index.html',
