@@ -21,6 +21,15 @@ class DuelTest(unittest.TestCase):
         self.assertEqual(duel.world.flags_total, 2)
         self.assertEqual(duel.world.flags_count, 0)
 
+    def test_difficulty_resources(self) -> None:
+        easy = Duel("red", "easy")
+        self.assertEqual(easy.max_rounds, 16)
+        self.assertEqual(easy.world.proxy_charges, 3)
+        self.assertEqual(easy.world.egress_charges, 0)
+        hard = Duel("blue", "hard")
+        self.assertEqual(hard.max_rounds, 12)
+        self.assertEqual(hard.world.egress_charges, 2)
+
     def test_red_win(self) -> None:
         duel = Duel("red")
         for command in (

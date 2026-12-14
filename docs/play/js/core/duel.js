@@ -14,8 +14,9 @@
 
   class BlueAI {
     constructor(difficulty) {
-      this.difficulty = difficulty || 'standard';
+      this.difficulty = difficulty || 'normal';
       this.lastBlock = -10;
+      this.blockCooldown = this.difficulty === 'hard' ? 3 : 4;
       this.sshReset = false;
       this.dbRevoked = false;
       this.alerts = [];
@@ -29,9 +30,9 @@
       const world = duel.world;
       this.alerts = world.alerts.slice();
       if (!this.alerts.length) return [];
-      if (this.difficulty === 'novice' && duel.round % 3 === 0) return [];
+      if (this.difficulty === 'easy' && duel.round % 3 === 0) return [];
 
-      if (this.has('scan', 4) && duel.round - this.lastBlock >= 4 && !world.firewallBlocks(world.attackerIp)) {
+      if (this.has('scan', 4) && duel.round - this.lastBlock >= this.blockCooldown && !world.firewallBlocks(world.attackerIp)) {
         world.firewall.push({ ip: world.attackerIp, tick: world.tick });
         this.lastBlock = duel.round;
         return [line('[蓝队 AI] 封禁了攻击来源 IP，红队需要换出口。', 'warn')];
@@ -63,7 +64,7 @@
         runAs(duel.engine, 'blue', 'egress block');
         return [line('[蓝队 AI] 封禁出站流量，红队暂时无法 exfil。', 'warn')];
       }
-      if (this.difficulty !== 'novice' && duel.round % 3 === 0) {
+      if (this.difficulty !== 'easy' && duel.round % 3 === 0) {
         world.detectionBonus = Math.min(60, world.detectionBonus + 4);
         return [line('[蓝队 AI] 提高了日志留存与溯源权重。', 'dim')];
       }
@@ -73,7 +74,7 @@
 
   class RedAI {
     constructor(difficulty) {
-      this.difficulty = difficulty || 'standard';
+      this.difficulty = difficulty || 'normal';
       this.sshTries = 0;
       this.lastAction = '';
     }
@@ -85,7 +86,7 @@
         this.lastAction = '切换出口 IP';
         return [];
       }
-      if (this.difficulty === 'novice' && duel.round % 4 === 0) return [];
+      if (this.difficulty === 'easy' && duel.round % 4 === 0) return [];
 
       if (world.shellHost === 'ATK') {
         if (!world.hasCred('WEB-01', 'admin') && this.sshTries === 0) {
@@ -131,12 +132,27 @@
   class Duel {
     constructor(side, difficulty) {
       this.side = String(side).toLowerCase().startsWith('b') ? 'blue' : 'red';
-      this.difficulty = difficulty || 'standard';
+      this.difficulty = ['easy', 'normal', 'hard'].includes(difficulty) ? difficulty : 'normal';
       this.engine = ZDD.RangeEngine.load('upload');
       this.world = this.engine.world;
       this.world.persona = this.side;
       this.round = 1;
-      this.maxRounds = 14;
+      if (this.difficulty === 'easy') {
+        this.maxRounds = 16;
+        this.world.proxyCharges = 3;
+        this.world.egressCharges = 0;
+        this.world.honeypotCharges = 2;
+      } else if (this.difficulty === 'hard') {
+        this.maxRounds = 12;
+        this.world.proxyCharges = 1;
+        this.world.egressCharges = 2;
+        this.world.honeypotCharges = 1;
+      } else {
+        this.maxRounds = 14;
+        this.world.proxyCharges = 2;
+        this.world.egressCharges = 1;
+        this.world.honeypotCharges = 1;
+      }
       this.winner = '';
       this.ai = this.side === 'red' ? new BlueAI(this.difficulty) : new RedAI(this.difficulty);
       this.lastAi = '';
@@ -219,6 +235,7 @@
         trace: this.world.blueTrace,
         winner: this.winner,
         lastAi: this.lastAi,
+        difficulty: this.difficulty,
       };
     }
   }

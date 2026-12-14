@@ -78,6 +78,13 @@
     <tr><td>赢</td><td>拿齐两个 flag 并 <code>exfil</code></td><td>撑到回合耗尽，或红队怀疑度 100%</td></tr>
   </table>
   <div class="note">游戏里输入 <code>tutorial red</code>（8 步）或 <code>tutorial blue</code>（7 步）进入教学；输入 <code>guide</code> 打开内置手册。</div>
+  <h3>难度</h3>
+  <pre><code>difficulty easy | normal | hard
+red hard
+blue easy</code></pre>
+  <p><strong>easy</strong>：16 回合，红队 3 次 proxy，蓝队没有 egress block。<strong>normal</strong>：14 回合，2 次 proxy，1 次 egress。<strong>hard</strong>：12 回合，1 次 proxy，蓝队 2 次 egress，AI 更激进。</p>
+  <h3>生涯</h3>
+  <p><code>profile</code> 查看段位、积分、战绩和连胜。积分只写本地（桌面 <code>saves/hackti_career.json</code>，网页 localStorage），不上传。</p>
 
   <h2 id="ui">2. 界面与终端</h2>
   <p>左边是终端，右边是 HUD：目标、两个 flag、怀疑度、蓝队溯源、AI 最近动作、主机列表。没有按钮，所有操作都是命令。</p>

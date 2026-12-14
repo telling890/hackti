@@ -25,6 +25,12 @@
         '- tutorial red（8 步）或 tutorial blue（7 步）。',
         '- guide：这本手册。',
         '- red / blue：直接开正式对局。',
+        '',
+        '## 难度与生涯',
+        '- difficulty easy|normal|hard：切换难度。',
+        '- red hard / blue easy：直接带难度开一局。',
+        '- profile：看段位、积分、战绩、连胜。',
+        '- 积分只写本地，不上传。',
       ],
     },
     {

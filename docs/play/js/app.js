@@ -57,6 +57,10 @@
       this.duel = null;
       this.lesson = null;
       this.guidePage = 0;
+      this.career = new ZDD.Career();
+      this.difficulty = 'normal';
+      this.lastDelta = 0;
+      this.recorded = false;
       this.history = [];
       this.historyIndex = 0;
       this.draft = '';
@@ -129,6 +133,8 @@
       this.print('HACKTI // DUEL', 'head');
       this.print('红蓝对抗 · 同一张网络 · 你 vs AI', 'dim');
       this.print('本地模拟 · 不连接真实主机 · 目标与账号均为虚构', 'hint');
+      this.print(`OPERATOR：${this.career.summary()}`, 'dim');
+      this.print(`当前难度：${this.difficulty}（输入 difficulty easy|normal|hard 切换）`, 'hint');
       this.print('');
       this.print('RED   14 回合内拿齐 WEB-01 / DB-01 两个 flag', 'out');
       this.print('BLUE  守住 14 回合，别让红队拿齐两个 flag', 'out');
@@ -140,13 +146,15 @@
       inputEl.focus();
     }
 
-    start(side) {
+    start(side, difficulty) {
       this.lesson = null;
-      this.duel = new ZDD.Duel(side);
+      if (['easy', 'normal', 'hard'].includes(difficulty)) this.difficulty = difficulty;
+      this.duel = new ZDD.Duel(side, this.difficulty);
+      this.recorded = false;
       this.state = 'duel';
       this.clear();
       const s = side === 'blue' ? 'blue' : 'red';
-      this.print(`SIDE ${s.toUpperCase()} // ${s === 'red' ? 'RED TEAM' : 'BLUE TEAM'}`, 'head');
+      this.print(`SIDE ${s.toUpperCase()} // ${s === 'red' ? 'RED TEAM' : 'BLUE TEAM'} · ${this.difficulty.toUpperCase()}`, 'head');
       this.print('');
       if (s === 'red') {
         this.print('目标：14 回合内拿到两个 flag。');
@@ -208,8 +216,13 @@
       const d = this.duel;
       if (!d || !d.winner) return;
       this.state = 'end';
+      if (!this.recorded) {
+        this.lastDelta = this.career.record(d.winner === d.side, d.difficulty);
+        this.recorded = true;
+      }
       this.print('');
       this.print(`MATCH OVER · ${d.winnerLabel()} · ${d.statusNote}`, d.winner === d.side ? 'ok' : 'warn');
+      this.print(`生涯：${this.career.summary()}（本局 ${this.lastDelta >= 0 ? '+' : ''}${this.lastDelta} 分）`, this.lastDelta >= 0 ? 'ok' : 'warn');
       this.print('rematch 重开 / switch 换边 / quit 退出', 'hint');
       this.update();
     }
@@ -232,9 +245,23 @@
 
     submitBoot(command) {
       this.echo('hackti>', command);
-      const [name] = command.split(/\s+/);
+      const [name, arg] = command.split(/\s+/);
       if (name === 'red' || name === 'blue') {
-        this.start(name);
+        this.start(name, arg);
+        return;
+      }
+      if (name === 'difficulty') {
+        if (['easy', 'normal', 'hard'].includes(arg)) {
+          this.difficulty = arg;
+          this.print(`难度已设为 ${arg}。`, 'ok');
+        } else {
+          this.print('用法：difficulty easy|normal|hard', 'hint');
+        }
+        this.update();
+        return;
+      }
+      if (name === 'profile' || name === 'record') {
+        this.printProfile();
         return;
       }
       if (name === 'tutorial') {
@@ -261,7 +288,15 @@
         return;
       }
       this.print(`hackti: command not found: ${name}`, 'err');
-      this.print('可用：tutorial / guide / red / blue / help / quit', 'hint');
+      this.print('可用：tutorial / guide / red / blue / difficulty / profile / help / quit', 'hint');
+    }
+
+    printProfile() {
+      this.print('OPERATOR PROFILE', 'head');
+      this.print(`  段位：${this.career.rank} · ${this.career.points} pts`, 'ok');
+      this.print(`  战绩：${this.career.wins}W / ${this.career.losses}L · 连胜 ${this.career.streak}（最佳 ${this.career.bestStreak}）`, 'dim');
+      const next = this.career.nextRank;
+      if (next) this.print(`  下一段位：${next[0]}（还差 ${next[1]} 分）`, 'hint');
     }
 
     submitGuide(command) {
@@ -388,7 +423,7 @@
         return;
       }
       if (name === 'rematch' && this.duel) {
-        this.start(this.duel.side);
+        this.start(this.duel.side, this.duel.difficulty);
         return;
       }
       if (['switch', 'boot', 'menu'].includes(name)) {
@@ -545,7 +580,7 @@
         : '红队 AI 活动：用 alerts / trace 取证';
       hudEl.innerHTML = `
         <h2 style="color:${color}">${d.side.toUpperCase()} / ${esc(world.name)}</h2>
-        <div class="hud-sub">ROUND ${Math.min(d.round, d.maxRounds)}/${d.maxRounds}</div>
+        <div class="hud-sub">ROUND ${Math.min(d.round, d.maxRounds)}/${d.maxRounds} · ${d.difficulty.toUpperCase()}</div>
         <div class="hud-label">GOAL</div>
         ${goal}
         <div class="hud-label">FLAGS</div>

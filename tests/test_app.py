@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -21,6 +22,7 @@ import pygame  # noqa: E402
 import settings  # noqa: E402
 from hackti_app import text  # noqa: E402
 from hackti_app.app import App  # noqa: E402
+from hackti_app.career import Career  # noqa: E402
 
 pygame.init()
 text.set_font_path(settings.find_chinese_font())
@@ -29,7 +31,12 @@ SCREEN = pygame.display.set_mode((1280, 720))
 
 class AppTest(unittest.TestCase):
     def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
         self.app = App(SCREEN)
+        self.app.career = Career(Path(self.temp.name) / "career.json")
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
 
     def test_boot_shows_duel(self) -> None:
         joined = "\n".join(line.text for line in self.app.lines)

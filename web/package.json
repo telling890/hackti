@@ -6,8 +6,8 @@
   "description": "HACKTI 网页版：终端优先的红蓝对抗游戏。",
   "scripts": {
     "build:data": "node tools/build-data.mjs",
-    "test": "node tests/range.test.mjs && node tools/browser-app.mjs",
-    "test:engine": "node tests/range.test.mjs",
+    "test": "node tests/range.test.mjs && node tests/career.test.mjs && node tools/browser-app.mjs",
+    "test:engine": "node tests/range.test.mjs && node tests/career.test.mjs",
     "test:browser": "node tools/browser-app.mjs"
   },
   "engines": {

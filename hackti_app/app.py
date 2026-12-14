@@ -20,6 +20,7 @@ from hackti_app import text
 from hackti_app import manual
 from hackti_app.duel import Duel
 from hackti_app.tutorial import Tutorial
+from hackti_app.career import Career
 from sim.line import Line
 
 W, H = settings.SCREEN_WIDTH, settings.SCREEN_HEIGHT
@@ -49,6 +50,8 @@ STYLE = {
 APP_HELP = {
     "tutorial": "红队 / 蓝队教学",
     "guide": "详细手册：终端 / 红队 / 蓝队 / FAQ",
+    "difficulty": "easy / normal / hard",
+    "profile": "段位、积分、战绩",
     "red": "选红队：14 回合内拿两个 flag",
     "blue": "选蓝队：守住 14 回合",
     "status": "看对局状态",
@@ -71,6 +74,10 @@ class App:
         self.duel: Duel | None = None
         self.lesson: Tutorial | None = None
         self.guide_page = 0
+        self.career = Career()
+        self.difficulty = "normal"
+        self.last_delta = 0
+        self._recorded = False
         self.lines: list[Line] = []
         self.input = ""
         self.history: list[str] = []
@@ -90,6 +97,8 @@ class App:
             Line("HACKTI // DUEL", "head"),
             Line("红蓝对抗 · 同一张网络 · 你 vs AI", "dim"),
             Line("本地模拟 · 不连接真实主机 · 目标与账号均为虚构", "hint"),
+            Line(f"OPERATOR：{self.career.summary()}", "dim"),
+            Line(f"当前难度：{self.difficulty}（输入 difficulty easy|normal|hard 切换）", "hint"),
             Line("", "out"),
             Line("RED   14 回合内拿齐 WEB-01 / DB-01 两个 flag", "out"),
             Line("BLUE  守住 14 回合，别让红队拿齐两个 flag", "out"),
@@ -101,12 +110,18 @@ class App:
         self.scroll = 0
         self.input = ""
 
-    def _start_duel(self, side: str) -> None:
-        self.duel = Duel(side)
+    def _start_duel(self, side: str, difficulty: str | None = None) -> None:
+        if difficulty in ("easy", "normal", "hard"):
+            self.difficulty = difficulty
+        self.duel = Duel(side, self.difficulty)
+        self._recorded = False
         self.state = "duel"
         world = self.duel.world
         self.lines = [
-            Line(f"SIDE {side.upper()} // {'RED TEAM' if side == 'red' else 'BLUE TEAM'}", "head"),
+            Line(
+                f"SIDE {side.upper()} // {'RED TEAM' if side == 'red' else 'BLUE TEAM'} · {self.difficulty.upper()}",
+                "head",
+            ),
             Line("", "out"),
         ]
         if side == "red":
@@ -154,9 +169,18 @@ class App:
             return
         self.state = "end"
         label = "红队胜" if self.duel.winner == "red" else "蓝队胜"
+        if not self._recorded:
+            self.last_delta = self.career.record(
+                self.duel.winner == self.duel.side, self.duel.difficulty
+            )
+            self._recorded = True
         self.lines += [
             Line("", "out"),
             Line(f"MATCH OVER · {label} · {self.duel.status_note}", "ok" if self.duel.winner == self.duel.side else "warn"),
+            Line(
+                f"生涯：{self.career.summary()}  （本局 {self.last_delta:+d} 分）",
+                "ok" if self.last_delta >= 0 else "warn",
+            ),
             Line("rematch 重开 / switch 换边 / quit 退出", "hint"),
         ]
 
@@ -189,9 +213,21 @@ class App:
 
     def _submit_boot(self, command: str) -> None:
         self._echo(command, "hackti>")
-        name = command.split()[0].lower()
+        parts = command.split()
+        name = parts[0].lower()
+        args = parts[1:]
         if name in ("red", "blue"):
-            self._start_duel(name)
+            self._start_duel(name, args[0].lower() if args else None)
+            return
+        if name == "difficulty" and args:
+            if args[0].lower() in ("easy", "normal", "hard"):
+                self.difficulty = args[0].lower()
+                self.lines.append(Line(f"难度已设为 {self.difficulty}。", "ok"))
+            else:
+                self.lines.append(Line("用法：difficulty easy|normal|hard", "hint"))
+            return
+        if name in ("profile", "record"):
+            self._profile()
             return
         if name == "tutorial":
             args = command.split()[1:]
@@ -215,7 +251,16 @@ class App:
             self.lines = []
             return
         self.lines.append(Line(f"hackti: command not found: {name}", "err"))
-        self.lines.append(Line("可用：tutorial / guide / red / blue / help / quit", "hint"))
+        self.lines.append(Line("可用：tutorial / guide / red / blue / difficulty / profile / help / quit", "hint"))
+
+    def _profile(self) -> None:
+        career = self.career
+        self.lines.append(Line("OPERATOR PROFILE", "head"))
+        self.lines.append(Line(f"  段位：{career.rank}  ·  {career.points} pts", "ok"))
+        self.lines.append(Line(f"  战绩：{career.wins}W / {career.losses}L  ·  连胜 {career.streak}（最佳 {career.best_streak}）", "dim"))
+        nxt = career.next_rank
+        if nxt:
+            self.lines.append(Line(f"  下一段位：{nxt[0]}（还差 {nxt[1]} 分）", "hint"))
 
     def _submit_guide(self, command: str) -> None:
         self._echo("guide>", command)
@@ -325,6 +370,9 @@ class App:
             return
         if name in ("switch", "boot", "menu"):
             self._boot()
+            return
+        if name in ("profile", "record"):
+            self._profile()
             return
         if name in ("help", "?"):
             self.lines.append(Line("rematch / switch / quit", "hint"))
@@ -615,7 +663,14 @@ class App:
         color = RED if duel.side == "red" else BLUE
         self.screen.blit(body.render(f"{duel.side.upper()} / {world.name}", True, color), (x, y))
         y += 18
-        self.screen.blit(small.render(f"ROUND {min(duel.round, duel.max_rounds)}/{duel.max_rounds}", True, FAINT), (x, y))
+        self.screen.blit(
+            small.render(
+                f"ROUND {min(duel.round, duel.max_rounds)}/{duel.max_rounds} · {duel.difficulty.upper()}",
+                True,
+                FAINT,
+            ),
+            (x, y),
+        )
         y += 22
 
         self.screen.blit(label.render("GOAL", True, FAINT), (x, y))

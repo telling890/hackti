@@ -8,6 +8,11 @@ try {
   session.check('启动即选边', await session.evaluate(`__hackti.state === 'boot'`));
   const boot = await session.evaluate(`document.getElementById('term-screen').textContent`);
   session.check('启动页包含红蓝两边', boot.includes('RED') && boot.includes('BLUE') && boot.includes('14 回合'));
+  await session.evaluate(`__hackti.submit('difficulty hard')`);
+  session.check('难度可切换', await session.evaluate(`__hackti.difficulty === 'hard'`));
+  await session.evaluate(`__hackti.submit('difficulty normal')`);
+  await session.evaluate(`__hackti.submit('profile')`);
+  session.check('生涯档案可查看', (await session.evaluate(`document.getElementById('term-screen').textContent`)).includes('OPERATOR PROFILE'));
 
   // 详细手册：真实键盘输入 guide，翻页后退出。
   await session.evaluate(`document.getElementById('term-input').focus()`);

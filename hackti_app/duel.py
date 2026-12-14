@@ -21,9 +21,10 @@ def _run_as(engine: RangeEngine, persona: str, command: str) -> list[Line]:
 class BlueAI:
     """蓝队 AI：只根据告警行动，不做全知全能。"""
 
-    def __init__(self, difficulty: str = "standard") -> None:
+    def __init__(self, difficulty: str = "normal") -> None:
         self.difficulty = difficulty
         self.last_block = -10
+        self.block_cooldown = 3 if difficulty == "hard" else 4
         self.ssh_reset = False
         self.db_revoked = False
         self._alerts: list[Any] = []
@@ -36,13 +37,13 @@ class BlueAI:
         self._alerts = list(world.alerts)
         if not self._alerts:
             return []
-        if self.difficulty == "novice" and duel.round % 3 == 0:
+        if self.difficulty == "easy" and duel.round % 3 == 0:
             return []
 
         # 1) 扫描：封一次来源，但有冷却，避免把红队直接锁死
         if (
             self._has("scan", 4)
-            and duel.round - self.last_block >= 4
+            and duel.round - self.last_block >= self.block_cooldown
             and not world.firewall_blocks(world.attacker_ip)
         ):
             world.firewall.append({"ip": world.attacker_ip, "tick": world.tick})
@@ -86,7 +87,7 @@ class BlueAI:
             _run_as(duel.engine, "blue", "egress block")
             return [out("[蓝队 AI] 封禁出站流量，红队暂时无法 exfil。", "warn")]
 
-        if self.difficulty != "novice" and duel.round % 3 == 0:
+        if self.difficulty != "easy" and duel.round % 3 == 0:
             world.detection_bonus = min(60, world.detection_bonus + 4)
             return [out("[蓝队 AI] 提高了日志留存与溯源权重。", "dim")]
         return []
@@ -95,7 +96,7 @@ class BlueAI:
 class RedAI:
     """红队 AI：按真实攻击链推进；被拦住会换代理 / 重试。"""
 
-    def __init__(self, difficulty: str = "standard") -> None:
+    def __init__(self, difficulty: str = "normal") -> None:
         self.difficulty = difficulty
         self.ssh_tries = 0
         self.last_action = ""
@@ -107,7 +108,7 @@ class RedAI:
             self.last_action = "切换出口 IP"
             return []
 
-        if self.difficulty == "novice" and duel.round % 4 == 0:
+        if self.difficulty == "easy" and duel.round % 4 == 0:
             return []
 
         # 还没进 shell：先拿凭据，再 SSH
@@ -153,16 +154,32 @@ class RedAI:
 
 
 class Duel:
-    def __init__(self, side: str, difficulty: str = "standard") -> None:
+    def __init__(self, side: str, difficulty: str = "normal") -> None:
         self.side = "blue" if str(side).lower().startswith("b") else "red"
-        self.difficulty = difficulty
+        self.difficulty = difficulty if difficulty in ("easy", "normal", "hard") else "normal"
         self.engine = RangeEngine.load("upload")
         self.world = self.engine.world
         self.world.persona = self.side
         self.round = 1
-        self.max_rounds = 14
+        if self.difficulty == "easy":
+            self.max_rounds = 16
+            self.world.proxy_charges = 3
+            self.world.egress_charges = 0
+            self.world.honeypot_charges = 2
+        elif self.difficulty == "hard":
+            self.max_rounds = 12
+            self.world.proxy_charges = 1
+            self.world.egress_charges = 2
+            self.world.honeypot_charges = 1
+        else:
+            self.max_rounds = 14
+            self.world.proxy_charges = 2
+            self.world.egress_charges = 1
+            self.world.honeypot_charges = 1
         self.winner = ""
-        self.ai: BlueAI | RedAI = BlueAI(difficulty) if self.side == "red" else RedAI(difficulty)
+        self.ai: BlueAI | RedAI = (
+            BlueAI(self.difficulty) if self.side == "red" else RedAI(self.difficulty)
+        )
         self.last_ai = ""
         self.status_note = ""
 
@@ -242,4 +259,5 @@ class Duel:
             "trace": self.world.blue_trace,
             "winner": self.winner,
             "last_ai": self.last_ai,
+            "difficulty": self.difficulty,
         }

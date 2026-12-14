@@ -64,6 +64,20 @@ analyst@soc:~$ trace
 - 高级操作：`egress block` 封出站（1 次，拖住 exfil）；`honeypot` 部署蜜罐（1 次，红队扫描时溯源 +15%）。
 - 红队 AI 会换出口、重试爆破；只靠封 IP 不够。
 
+### 难度与段位
+
+```text
+difficulty easy | normal | hard
+red hard
+blue easy
+profile
+```
+
+- easy：16 回合，红队 3 次 proxy，蓝队没有 egress block。
+- normal：14 回合，红队 2 次 proxy，蓝队 1 次 egress。
+- hard：12 回合，红队 1 次 proxy，蓝队 2 次 egress，AI 更激进。
+- 生涯积分/段位/连胜只写本地：桌面 `saves/hackti_career.json`，网页 `localStorage`。
+
 ---
 
 ## 界面
@@ -125,10 +139,11 @@ py -3.10 -m http.server 8123
 ## 测试
 
 ```powershell
-py -3.10 -m pytest tests -q        # 44 passed
+py -3.10 -m pytest tests -q        # 49 passed
 cd web
 node tests/range.test.mjs          # 27/27
-node tools/browser-app.mjs         # 23/23（需要本机 Chrome/Edge）
+node tests/career.test.mjs         # 生涯积分
+node tools/browser-app.mjs         # 25/25（需要本机 Chrome/Edge）
 ```
 
 ---
