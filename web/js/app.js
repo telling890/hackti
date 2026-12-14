@@ -4,6 +4,25 @@
  */
 (function () {
   'use strict';
+
+  // 旧版网页曾经注册过 Service Worker；先清掉 /hackti/ 作用域的缓存，避免打开还是旧游戏。
+  try {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then((items) => {
+        items.forEach((item) => {
+          if (String(item.scope || '').includes('/hackti/')) item.unregister();
+        });
+      }).catch(() => {});
+    }
+    if (window.caches) {
+      caches.keys().then((keys) => {
+        keys.filter((key) => String(key).startsWith('hackti')).forEach((key) => caches.delete(key));
+      }).catch(() => {});
+    }
+  } catch (error) {
+    // 隐私模式 / file:// 下忽略
+  }
+
   const ZDD = window.ZDD;
   const MISSIONS = (ZDD.data && ZDD.data.range_missions && ZDD.data.range_missions.missions) || [];
   const PROGRESS_KEY = 'hackti.progress.v1';
