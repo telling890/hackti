@@ -2,7 +2,7 @@
 /* HACKTI 网页版浏览器测试：红蓝对抗选边 → 终端 → 结算。 */
 import { openSession, sleep } from './cdp.mjs';
 
-const session = await openSession({ width: 1440, height: 900 });
+const session = await openSession({ width: 1440, height: 900, url: process.env.HACKTI_URL || undefined });
 
 try {
   session.check('启动即选边', await session.evaluate(`__hackti.state === 'boot'`));

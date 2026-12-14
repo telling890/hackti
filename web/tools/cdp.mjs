@@ -32,7 +32,7 @@ export async function openSession(options = {}) {
   const port = 9200 + Math.floor(Math.random() * 500);
   const profile = join(tmpdir(), `hackti-cdp-${Date.now()}`);
   const pagePath = options.page ? resolve(root, options.page) : join(root, 'index.html');
-  const url = `file:///${pagePath.replace(/\\/g, '/')}`;
+  const url = options.url || `file:///${pagePath.replace(/\\/g, '/')}`;
   const browser = spawn(browserPath, [
     '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
     '--no-default-browser-check', '--disable-extensions',
