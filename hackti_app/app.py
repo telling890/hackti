@@ -352,8 +352,19 @@ class App:
             if event.key == pygame.K_l and (event.mod & pygame.KMOD_CTRL):
                 self.lines = []
                 return
+            # 有些 Windows / IME 组合下只发 KEYDOWN 不发 TEXTINPUT；
+            # 命令都是 ASCII，用 unicode 兜底，避免“看得见窗口但打不了字”。
+            if (
+                event.unicode
+                and event.unicode.isprintable()
+                and ord(event.unicode) < 128
+                and not (event.mod & (pygame.KMOD_CTRL | pygame.KMOD_ALT | pygame.KMOD_META))
+            ):
+                self.input += event.unicode
+                return
         if event.type == pygame.TEXTINPUT:
-            if event.text and event.text.isprintable():
+            # 非 ASCII 交给 TEXTINPUT（中文输入法）；ASCII 已经由 KEYDOWN 处理。
+            if event.text and event.text.isprintable() and any(ord(ch) >= 128 for ch in event.text):
                 self.input += event.text
             return
         if event.type == pygame.MOUSEWHEEL:
@@ -635,11 +646,12 @@ def _focus_window() -> None:
         user32.GetWindowRect(handle, ctypes.byref(rect))
         width = max(640, int(rect.right - rect.left))
         height = max(480, int(rect.bottom - rect.top))
-        screen_w = int(user32.GetSystemMetrics(0))
-        screen_h = int(user32.GetSystemMetrics(1))
-        x = max(0, (screen_w - width) // 2)
-        y = max(0, (screen_h - height) // 2)
+        # 不要用 GetSystemMetrics 做居中：多显示器 / DPI 缩放下经常算到主屏外。
+        # 固定拉回主屏左上角，窗口一定能看见。
+        x, y = 40, 40
         user32.SetWindowPos(handle, 0, x, y, width, height, 0x0040)  # SWP_SHOWWINDOW
+        # 临时置顶，避免窗口被控制台/编辑器盖住；抢到焦点后再取消置顶。
+        user32.SetWindowPos(handle, -1, 0, 0, 0, 0, 0x0002 | 0x0001)  # TOPMOST, NOMOVE|NOSIZE
         user32.ShowWindow(handle, 9)  # SW_RESTORE
         user32.BringWindowToTop(handle)
 
@@ -652,6 +664,7 @@ def _focus_window() -> None:
             user32.SetFocus(handle)
             user32.AttachThreadInput(foreground_thread, current_thread, False)
         user32.SwitchToThisWindow(handle, True)
+        user32.SetWindowPos(handle, -2, 0, 0, 0, 0, 0x0002 | 0x0001)  # NOTOPMOST
     except Exception:
         pass
 
