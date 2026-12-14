@@ -18,6 +18,7 @@ class TutorialTest(unittest.TestCase):
     def test_red_tutorial_complete(self) -> None:
         tutorial = Tutorial("red")
         for command in (
+            "whoami",
             "nmap -sV 203.0.113.10",
             "hydra -l admin -P rockyou.txt ssh://203.0.113.10",
             "ssh admin@203.0.113.10",
@@ -34,6 +35,7 @@ class TutorialTest(unittest.TestCase):
         self.assertGreater(len(tutorial.world.alerts), 0)
         self.assertTrue(tutorial.world.shell_uploaded)
         for command in (
+            "whoami",
             "alerts",
             "iptables -A INPUT -s 203.0.113.77 -j DROP",
             "reset ssh",

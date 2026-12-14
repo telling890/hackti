@@ -20,8 +20,8 @@ py -3.10 -m http.server 8123
 tutorial red
 ```
 
-红队 6 步：侦察 → 弱口令 → 登录 → Web flag → 配置 → 数据库。
-蓝队用 `tutorial blue`：告警 → 封 IP → 重置口令 → 修上传 → 杀 shell → trace。
+红队 7 步：确认身份 → 侦察 → 弱口令 → 登录 → Web flag → 配置 → 数据库。
+蓝队 7 步用 `tutorial blue`：确认身份 → 告警 → 封 IP → 重置口令 → 修上传 → 杀 shell → trace。
 `hint` 提示，`skip` 跳过，`abort` 退出。
 
 ```text

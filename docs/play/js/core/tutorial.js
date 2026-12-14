@@ -22,6 +22,12 @@
     redSteps() {
       return [
         {
+          title: '确认身份',
+          instruction: '先确认你在哪台机器。输入：whoami',
+          hint: '红队默认是 kali；登录目标后 whoami 会变成 admin。',
+          check: (_world, cmd) => cmd.trim().toLowerCase().startsWith('whoami'),
+        },
+        {
           title: '侦察',
           instruction: '先看目标开放了什么。输入：nmap -sV 203.0.113.10',
           hint: 'nmap 会列出 22/SSH 和 80/HTTP；这是后面两条路。',
@@ -62,6 +68,12 @@
 
     blueSteps() {
       return [
+        {
+          title: '确认身份',
+          instruction: '先确认你的防守身份。输入：whoami',
+          hint: '蓝队默认在控制台；whoami 让你养成先看环境的习惯。',
+          check: (_world, cmd) => cmd.trim().toLowerCase().startsWith('whoami'),
+        },
         {
           title: '看告警',
           instruction: '红队刚扫过、爆破过、还传了 shell。输入：alerts',

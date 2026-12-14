@@ -50,6 +50,7 @@ class AppTest(unittest.TestCase):
     def test_red_can_win_match(self) -> None:
         self.app.submit("red")
         for command in (
+            "whoami",
             "nmap -sV 203.0.113.10",
             "proxy rotate",
             "hydra -l admin -P rockyou.txt ssh://203.0.113.10",
@@ -74,6 +75,7 @@ class AppTest(unittest.TestCase):
         self.app.submit("tutorial red")
         self.assertEqual(self.app.state, "tutorial")
         for command in (
+            "whoami",
             "nmap -sV 203.0.113.10",
             "hydra -l admin -P rockyou.txt ssh://203.0.113.10",
             "ssh admin@203.0.113.10",
@@ -89,6 +91,7 @@ class AppTest(unittest.TestCase):
         self.app.submit("tutorial blue")
         self.assertEqual(self.app.state, "tutorial")
         for command in (
+            "whoami",
             "alerts",
             "iptables -A INPUT -s 203.0.113.77 -j DROP",
             "reset ssh",

@@ -30,6 +30,7 @@ try {
   await sleep(150);
   session.check('教程可以启动', await session.evaluate(`__hackti.state === 'tutorial' && __hackti.lesson.side === 'blue'`));
   for (const command of [
+    'whoami',
     'alerts',
     'iptables -A INPUT -s 203.0.113.77 -j DROP',
     'reset ssh',
