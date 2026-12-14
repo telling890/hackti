@@ -58,6 +58,9 @@ class AppTest(unittest.TestCase):
             "cat /var/www/html/flag.txt",
             "cat /var/www/html/config.php",
             'mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"',
+            "nmap -sS 203.0.113.10",
+            "nmap -sS 203.0.113.10",
+            "exfil",
         ):
             if self.app.state != "duel":
                 break
@@ -82,6 +85,7 @@ class AppTest(unittest.TestCase):
             "cat /var/www/html/flag.txt",
             "cat /var/www/html/config.php",
             'mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"',
+            "exfil",
         ):
             self.app.submit(command)
         self.assertEqual(self.app.state, "tutorial_end")

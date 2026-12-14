@@ -46,6 +46,10 @@ class RangeEngine:
             "curl": self.cmd_curl,
             "mysql": self.cmd_mysql,
             "proxy": self.cmd_proxy,
+            "wipe": self.cmd_wipe,
+            "exfil": self.cmd_exfil,
+            "egress": self.cmd_egress,
+            "honeypot": self.cmd_honeypot,
             "cat": self.cmd_cat,
             "ls": self.cmd_ls,
             "pwd": self.cmd_pwd,
@@ -133,7 +137,7 @@ class RangeEngine:
         self.world.advance(cost)
 
     def _ended(self) -> list[Line] | None:
-        if self.world.flag_read:
+        if self.world.flag_read and not self.world.duel_flags:
             return [out("flag 已经拿到。输入 debrief 复盘，或 persona blue 切到防守方。", "ok")]
         if self.world.detection >= 100 and not self.world.tutorial:
             return [
@@ -183,8 +187,8 @@ class RangeEngine:
         return [
             out("红蓝靶场 · 命令", "head"),
             out("任务：missions 看全部；mission <id> 重开某个任务"),
-            out("红队：nmap gobuster hydra ssh curl mysql cat ls ps netstat sudo proxy rotate"),
-            out("蓝队：alerts sensors netflow http-log auth-log iptables waf edr patch reset ssh|db"),
+            out("红队：nmap gobuster hydra ssh curl mysql cat ls ps netstat sudo proxy rotate wipe exfil"),
+            out("蓝队：alerts sensors netflow http-log auth-log iptables waf edr patch reset ssh|db egress honeypot"),
             out("通用：persona red|blue status trace debrief exit clear"),
             out("示例：nmap -sV 203.0.113.10 → gobuster dir -u http://203.0.113.10 -w common.txt", "dim"),
             out("      curl -F \"file=@shell.php\" http://203.0.113.10/upload.php", "dim"),
@@ -232,6 +236,8 @@ class RangeEngine:
             out(f"回合 {min(w.tick, w.max_ticks)}/{w.max_ticks}  ·  {w.clock}  ·  身份 {w.persona}"),
             out(f"蓝队怀疑度 {w.detection}%  ·  告警 {len(w.alerts)} 条"),
             out(f"flags {w.flags_count}/{w.flags_total}  ·  蓝队溯源 {w.blue_trace}%"),
+            out(f"exfil {'已完成' if w.exfiltrated else '未完成'}  ·  proxy {w.proxy_charges}/2  ·  wipe {w.wipe_charges}/1"),
+            out(f"蓝队：egress {w.egress_charges}/1  ·  honeypot {w.honeypot_charges}/1"),
             out(f"当前 shell：{host}（{w.shell_user}）  目录 {w.cwd}"),
             out(f"告警 {len(w.alerts)} 条 · 失败 {w.failed} 次 · webshell {shell}"),
             out(f"防火墙规则 {len(w.firewall)} 条 · WAF 规则 {len(w.waf_rules)} 条 · 上传点补丁 {'已装' if w.patched_upload else '未装'}"),
@@ -374,6 +380,7 @@ class RangeEngine:
         if ended:
             return ended
         ports_spec = ""
+        stealth = "-sS" in args or "--stealth" in args
         if "-p" in args:
             try:
                 ports_spec = args[args.index("-p") + 1]
@@ -415,22 +422,31 @@ class RangeEngine:
         else:
             ports = [21, 22, 80, 443, 3306, 8080]
         for port in ports:
-            w.add_flow(self._source_host(), host.host_id, port)
+            w.add_flow(self._source_host(), host.host_id, port, stealth=stealth)
         open_ports = sorted(port for port in ports if port in host.services)
         self._tick()
         lines = [
             out("Starting Nmap 7.94 ( https://nmap.org ) at " + w.clock, "dim"),
             out(f"Nmap scan report for {host.name} ({host.ip})", "ok"),
             out("Host is up (0.00042s latency).", "dim"),
-            out("PORT     STATE SERVICE  VERSION", "head"),
+            out("PORT     STATE SERVICE" + ("" if stealth else "  VERSION"), "head"),
         ]
         for port in ports:
             if port in host.services:
                 info = host.services[port]
-                lines.append(out(f"{port:<8} open  {info.get('name', '?'):<8} {info.get('version', '')}"))
+                if stealth:
+                    lines.append(out(f"{port:<8} open  {info.get('name', '?')}"))
+                else:
+                    lines.append(out(f"{port:<8} open  {info.get('name', '?'):<8} {info.get('version', '')}"))
             else:
                 lines.append(out(f"{port:<8} closed"))
         lines.append(out("Nmap done: 1 IP address (1 host up) scanned in 0.42 seconds", "dim"))
+        if stealth:
+            lines.append(out("（-sS 半开扫描：只确认端口，不抓版本，也不触发扫描告警）", "hint"))
+        if w.honeypot_active:
+            w.honeypot_active = False
+            w.blue_trace = min(100, w.blue_trace + 15)
+            lines.append(out("[蓝队蜜罐] 扫描命中了诱饵服务：蓝队溯源 +15%。", "warn"))
         return lines
 
     def cmd_gobuster(self, args: list[str]) -> list[Line]:
@@ -733,7 +749,10 @@ class RangeEngine:
         if not args or args[0].lower() != "rotate":
             return [out("用法：proxy rotate（换一个出口 IP，清掉防火墙封禁）", "hint")]
         w = self.world
+        if w.proxy_charges <= 0:
+            return [out("代理节点已经用完（本局 2 次）。", "err")]
         before = len(w.firewall)
+        w.proxy_charges -= 1
         w.firewall.clear()
         w.shell_host = "ATK"
         w.shell_user = w.attacker_user
@@ -743,6 +762,83 @@ class RangeEngine:
         return [
             out(f"已切换出口 IP，清掉 {before} 条封禁规则。", "ok"),
             out("代价：蓝队多了一条代理节点线索，怀疑度 +12。", "warn"),
+        ]
+
+    def cmd_wipe(self, args: list[str]) -> list[Line]:
+        blocked = self._red_only()
+        if blocked:
+            return blocked
+        ended = self._ended()
+        if ended:
+            return ended
+        w = self.world
+        if w.wipe_charges <= 0:
+            return [out("清日志工具已经用完（本局 1 次）。", "err")]
+        w.wipe_charges -= 1
+        w.detection_bonus = max(-100, w.detection_bonus - 25)
+        self._tick()
+        return [
+            out("已清理部分入口日志与命令历史，怀疑度 -25。", "ok"),
+            out("注意：传感器原始流还在，蓝队仍可能从别处拼出证据。", "warn"),
+        ]
+
+    def cmd_exfil(self, args: list[str]) -> list[Line]:
+        blocked = self._red_only()
+        if blocked:
+            return blocked
+        ended = self._ended()
+        if ended:
+            return ended
+        w = self.world
+        if w.flags_count < w.flags_total:
+            return [out(f"还差 flag：当前 {w.flags_count}/{w.flags_total}。", "err")]
+        if w.shell_host == "ATK":
+            return [out("exfil: 需要先在目标主机上建立 shell。", "err")]
+        if w.egress_blocked:
+            return [out("exfil: 出站被蓝队临时封锁，等封锁结束再试。", "err")]
+        w.exfiltrated = True
+        self._tick()
+        return [
+            out("数据已通过 HTTPS 外带（模拟），任务完成。", "ok"),
+            out("红队拿齐两个 flag 并成功 exfil。", "ok"),
+        ]
+
+    def cmd_egress(self, args: list[str]) -> list[Line]:
+        blocked = self._blue_only()
+        if blocked:
+            return blocked
+        ended = self._ended()
+        if ended:
+            return ended
+        if not args or args[0].lower() != "block":
+            return [out("用法：egress block（临时封禁目标出站，阻止 exfil）", "hint")]
+        w = self.world
+        if w.egress_charges <= 0:
+            return [out("出站封锁已经用完（本局 1 次）。", "err")]
+        w.egress_charges -= 1
+        w.egress_block_until = w.tick + 1
+        self._tick()
+        return [
+            out("已临时封禁出站流量 2 回合，红队无法 exfil。", "ok"),
+            out("边界：只能拖时间，不能收回已经读到的 flag。", "warn"),
+        ]
+
+    def cmd_honeypot(self, args: list[str]) -> list[Line]:
+        blocked = self._blue_only()
+        if blocked:
+            return blocked
+        ended = self._ended()
+        if ended:
+            return ended
+        w = self.world
+        if w.honeypot_charges <= 0:
+            return [out("蜜罐已经用完（本局 1 次）。", "err")]
+        w.honeypot_charges -= 1
+        w.honeypot_active = True
+        self._tick()
+        return [
+            out("已部署一个假服务作为蜜罐。", "ok"),
+            out("红队下一次扫描会命中它：蓝队溯源 +15%。", "dim"),
         ]
 
     # ------------------------------------------------------------------

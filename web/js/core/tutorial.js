@@ -63,6 +63,12 @@
           hint: '数据库不在公网，必须已经站在 WEB-01 上。',
           check: (world) => world.capturedFlags.has('db'),
         },
+        {
+          title: '外带数据',
+          instruction: '两个 flag 都拿到了，还要把数据带出去。输入：exfil',
+          hint: 'exfil 需要目标 shell；蓝队可能封出站，拖住你。',
+          check: (world) => world.exfiltrated,
+        },
       ];
     }
 

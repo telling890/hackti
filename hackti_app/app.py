@@ -637,7 +637,21 @@ class App:
             mark = "[x]" if got else "[ ]"
             self.screen.blit(small.render(f"{mark} {flag['id']}  {flag.get('host', '')}", True, ACCENT if got else DIM), (x, y))
             y += 15
-        y += 6
+        self.screen.blit(
+            small.render(
+                "EXFIL " + ("DONE" if world.exfiltrated else ("READY" if world.flags_count >= world.flags_total else "PENDING")),
+                True,
+                ACCENT if world.exfiltrated else (AMBER if world.flags_count >= world.flags_total else DIM),
+            ),
+            (x, y),
+        )
+        y += 15
+        if duel.side == "red":
+            tools = f"proxy {world.proxy_charges}/2  wipe {world.wipe_charges}/1"
+        else:
+            tools = f"egress {world.egress_charges}/1  honeypot {world.honeypot_charges}/1"
+        self.screen.blit(small.render(tools, True, FAINT), (x, y))
+        y += 18
 
         self.screen.blit(label.render("DETECTION", True, FAINT), (x, y))
         y += 16

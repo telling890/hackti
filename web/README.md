@@ -31,6 +31,9 @@ proxy rotate
 hydra -l admin -P rockyou.txt ssh://203.0.113.10
 ssh admin@203.0.113.10
 cat /var/www/html/flag.txt
+cat /var/www/html/config.php
+mysql ... 
+exfil
 ```
 
 ```text
@@ -41,8 +44,10 @@ iptables -A INPUT -s 203.0.113.77 -j DROP
 trace
 ```
 
-- 红队：14 回合内拿 WEB / DB 两个 flag；怀疑度 100% 判负。
-- 蓝队：守住 14 回合；红队拿齐两个 flag 判负。
+- 红队：14 回合内拿 WEB / DB 两个 flag 并 exfil；怀疑度 100% 判负。
+- 蓝队：守住 14 回合；红队拿齐两个 flag 并 exfil 判负。
+- 红队高级：`nmap -sS` 静默扫描；`wipe` 清日志（1 次）；`proxy rotate` 换出口（2 次）；拿齐 flag 后 `exfil`。
+- 蓝队高级：`egress block` 封出站（1 次）；`honeypot` 部署蜜罐（1 次）。
 - 命令：`status` / `map` / `help` / `rematch` / `switch` / `abort`
 
 ## 开发

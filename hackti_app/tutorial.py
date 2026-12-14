@@ -82,6 +82,12 @@ class Tutorial:
                 "数据库不在公网，必须已经站在 WEB-01 上。",
                 lambda world, _cmd: "db" in world.captured_flags,
             ),
+            Step(
+                "外带数据",
+                "两个 flag 都拿到了，还要把数据带出去。输入：exfil",
+                "exfil 需要目标 shell；蓝队可能封出站，拖住你。",
+                lambda world, _cmd: world.exfiltrated,
+            ),
         ]
 
     def _blue_steps(self) -> list[Step]:

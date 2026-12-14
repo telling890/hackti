@@ -525,6 +525,12 @@
         const got = world.capturedFlags.has(String(flag.id));
         return `<div class="hud-line">${got ? '☑' : '☐'} ${esc(flag.id)} · ${esc(flag.host || '')}</div>`;
       }).join('');
+      const exfil = world.exfiltrated
+        ? '<div class="hud-line" style="color:var(--accent)">EXFIL DONE</div>'
+        : `<div class="hud-line">EXFIL ${world.flagsCount >= world.flagsTotal ? 'READY' : 'PENDING'}</div>`;
+      const tools = d.side === 'red'
+        ? `<div class="hud-line">proxy ${world.proxyCharges}/2 · wipe ${world.wipeCharges}/1</div>`
+        : `<div class="hud-line">egress ${world.egressCharges}/1 · honeypot ${world.honeypotCharges}/1</div>`;
       const targets = Object.values(world.hosts).map((host) => {
         const tag = host.exposed ? '<span class="ext">EXT</span>' : '<span class="int">INT</span>';
         return `<div class="hud-line host">${esc(host.hostId)} ${esc(host.ip)} ${tag}</div>`;
@@ -544,6 +550,9 @@
         ${goal}
         <div class="hud-label">FLAGS</div>
         ${flags}
+        ${exfil}
+        <div class="hud-label">TOOLS</div>
+        ${tools}
         <div class="hud-label">DETECTION</div>
         <div class="detection-bar ${barClass}"><i style="width:${det}%"></i></div>
         <div class="detection-text">${det}%${det >= 85 ? ' · BLUE TEAM TRACING' : ''}</div>

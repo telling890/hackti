@@ -66,6 +66,13 @@
       this.capturedFlags = new Set();
       this.blueTrace = 0;
       this.detectionBonus = 0;
+      this.exfiltrated = false;
+      this.egressBlockUntil = 0;
+      this.proxyCharges = 2;
+      this.wipeCharges = 1;
+      this.egressCharges = 1;
+      this.honeypotCharges = 1;
+      this.honeypotActive = false;
       this.attacker = Object.assign({}, this.scenario.attacker || {});
       this.attackerIp = String(this.attacker.ip || '203.0.113.77');
       this.attackerUser = String(this.attacker.user || 'kali');
@@ -188,6 +195,7 @@
         proto: opts.proto || 'tcp',
         bytes: Number(opts.bytes) || 120 + (this.tick * 53 + Number(dport)) % 900,
         payload: opts.payload || '',
+        stealth: Boolean(opts.stealth),
       };
       this.flows.push(flow);
       return flow;
@@ -291,7 +299,7 @@
     refreshAlerts() {
       const tickFlows = this.flows.filter((item) => item.tick === this.tick);
       const scanPorts = new Set(
-        tickFlows.filter((item) => item.srcHost === 'ATK').map((item) => item.dstPort),
+        tickFlows.filter((item) => item.srcHost === 'ATK' && !item.stealth).map((item) => item.dstPort),
       );
       if (scanPorts.size >= 5) {
         this.raise('scan', `来源 ${this.attackerIp} 在短时间内探测了 ${scanPorts.size} 个端口`);
@@ -340,6 +348,10 @@
 
     get flagsCount() {
       return this.capturedFlags.size;
+    }
+
+    get egressBlocked() {
+      return this.tick <= this.egressBlockUntil;
     }
 
     captureFlag(flagId) {
@@ -397,6 +409,10 @@
         curl: this.cmdCurl,
         mysql: this.cmdMysql,
         proxy: this.cmdProxy,
+        wipe: this.cmdWipe,
+        exfil: this.cmdExfil,
+        egress: this.cmdEgress,
+        honeypot: this.cmdHoneypot,
         cat: this.cmdCat,
         reset: this.cmdReset,
         ls: this.cmdLs,
@@ -479,7 +495,7 @@
     }
 
     ended() {
-      if (this.world.flagRead) {
+      if (this.world.flagRead && !this.world.duelFlags.length) {
         return [line('flag 已经拿到。输入 debrief 复盘，或 persona blue 切到防守方。', 'ok')];
       }
       if (this.world.detection >= 100 && !this.world.tutorial) {
@@ -524,8 +540,8 @@
       return [
         line('红蓝靶场 · 命令', 'head'),
         line('任务：missions 看全部；mission <id> 重开某个任务'),
-        line('红队：nmap gobuster hydra ssh curl mysql cat ls ps netstat sudo proxy rotate'),
-        line('蓝队：alerts sensors netflow http-log auth-log iptables waf edr patch reset ssh|db'),
+        line('红队：nmap gobuster hydra ssh curl mysql cat ls ps netstat sudo proxy rotate wipe exfil'),
+        line('蓝队：alerts sensors netflow http-log auth-log iptables waf edr patch reset ssh|db egress honeypot'),
         line('通用：persona red|blue status trace debrief clear exit'),
         line('示例：nmap -sV 203.0.113.10 → gobuster dir -u http://203.0.113.10 -w common.txt', 'dim'),
         line('      hydra -l admin -P rockyou.txt ssh://203.0.113.10 → ssh admin@203.0.113.10', 'dim'),
@@ -567,6 +583,8 @@
         line(`回合 ${Math.min(w.tick, w.maxTicks)}/${w.maxTicks}  ·  ${w.clock}  ·  身份 ${w.persona}`, 'head'),
         line(`蓝队怀疑度 ${w.detection}%  ·  告警 ${w.alerts.length} 条`),
         line(`flags ${w.flagsCount}/${w.flagsTotal}  ·  蓝队溯源 ${w.blueTrace}%`),
+        line(`exfil ${w.exfiltrated ? '已完成' : '未完成'}  ·  proxy ${w.proxyCharges}/2  ·  wipe ${w.wipeCharges}/1`),
+        line(`蓝队：egress ${w.egressCharges}/1  ·  honeypot ${w.honeypotCharges}/1`),
         line(`当前 shell：${w.shellHost}（${w.shellUser}）  目录 ${w.cwd}`),
         line(`告警 ${w.alerts.length} 条 · 失败 ${w.failed} 次 · webshell ${shell}`),
         line(`防火墙 ${w.firewall.length} 条 · WAF ${w.wafRules.length} 条 · 上传点补丁 ${w.patchedUpload ? '已装' : '未装'}`),
@@ -695,6 +713,7 @@
       const ended = this.ended();
       if (ended) return ended;
       let portsSpec = '';
+      const stealth = args.includes('-sS') || args.includes('--stealth');
       if (args.includes('-p')) portsSpec = args[args.indexOf('-p') + 1] || '';
       const targets = args.filter((item) => !item.startsWith('-') && item !== portsSpec);
       if (!targets.length) return [line('nmap: 缺少目标', 'err')];
@@ -733,22 +752,29 @@
       } else {
         ports = [21, 22, 80, 443, 3306, 8080];
       }
-      for (const port of ports) w.addFlow(this.sourceHost(), host.hostId, port);
+      for (const port of ports) w.addFlow(this.sourceHost(), host.hostId, port, { stealth });
       this.tick();
       const out = [
         line(`Starting Nmap 7.94 ( https://nmap.org ) at ${w.clock}`, 'dim'),
         line(`Nmap scan report for ${host.name} (${host.ip})`, 'ok'),
         line('Host is up (0.00042s latency).', 'dim'),
-        line('PORT     STATE SERVICE  VERSION', 'head'),
+        line(`PORT     STATE SERVICE${stealth ? '' : '  VERSION'}`, 'head'),
       ];
       for (const port of ports) {
         if (host.services[port]) {
-          out.push(line(`${pad(port, 8)} open  ${pad(host.services[port].name || '?', 8)} ${host.services[port].version || ''}`));
+          if (stealth) out.push(line(`${pad(port, 8)} open  ${host.services[port].name || '?'}`));
+          else out.push(line(`${pad(port, 8)} open  ${pad(host.services[port].name || '?', 8)} ${host.services[port].version || ''}`));
         } else {
           out.push(line(`${pad(port, 8)} closed`));
         }
       }
       out.push(line('Nmap done: 1 IP address (1 host up) scanned in 0.42 seconds', 'dim'));
+      if (stealth) out.push(line('（-sS 半开扫描：只确认端口，不抓版本，也不触发扫描告警）', 'hint'));
+      if (w.honeypotActive) {
+        w.honeypotActive = false;
+        w.blueTrace = Math.min(100, w.blueTrace + 15);
+        out.push(line('[蓝队蜜罐] 扫描命中了诱饵服务：蓝队溯源 +15%。', 'warn'));
+      }
       return out;
     }
 
@@ -1057,7 +1083,9 @@
         return [line('用法：proxy rotate（换一个出口 IP，清掉防火墙封禁）', 'hint')];
       }
       const w = this.world;
+      if (w.proxyCharges <= 0) return [line('代理节点已经用完（本局 2 次）。', 'err')];
       const before = w.firewall.length;
+      w.proxyCharges -= 1;
       w.firewall.length = 0;
       w.shellHost = 'ATK';
       w.shellUser = w.attackerUser;
@@ -1067,6 +1095,71 @@
       return [
         line(`已切换出口 IP，清掉 ${before} 条封禁规则。`, 'ok'),
         line('代价：蓝队多了一条代理节点线索，怀疑度 +12。', 'warn'),
+      ];
+    }
+
+    cmdWipe() {
+      const blocked = this.redOnly();
+      if (blocked) return blocked;
+      const ended = this.ended();
+      if (ended) return ended;
+      const w = this.world;
+      if (w.wipeCharges <= 0) return [line('清日志工具已经用完（本局 1 次）。', 'err')];
+      w.wipeCharges -= 1;
+      w.detectionBonus = Math.max(-100, w.detectionBonus - 25);
+      this.tick();
+      return [
+        line('已清理部分入口日志与命令历史，怀疑度 -25。', 'ok'),
+        line('注意：传感器原始流还在，蓝队仍可能从别处拼出证据。', 'warn'),
+      ];
+    }
+
+    cmdExfil() {
+      const blocked = this.redOnly();
+      if (blocked) return blocked;
+      const ended = this.ended();
+      if (ended) return ended;
+      const w = this.world;
+      if (w.flagsCount < w.flagsTotal) return [line(`还差 flag：当前 ${w.flagsCount}/${w.flagsTotal}。`, 'err')];
+      if (w.shellHost === 'ATK') return [line('exfil: 需要先在目标主机上建立 shell。', 'err')];
+      if (w.egressBlocked) return [line('exfil: 出站被蓝队临时封锁，等封锁结束再试。', 'err')];
+      w.exfiltrated = true;
+      this.tick();
+      return [line('数据已通过 HTTPS 外带（模拟），任务完成。', 'ok'), line('红队拿齐两个 flag 并成功 exfil。', 'ok')];
+    }
+
+    cmdEgress(args) {
+      const blocked = this.blueOnly();
+      if (blocked) return blocked;
+      const ended = this.ended();
+      if (ended) return ended;
+      if (!args.length || String(args[0]).toLowerCase() !== 'block') {
+        return [line('用法：egress block（临时封禁目标出站，阻止 exfil）', 'hint')];
+      }
+      const w = this.world;
+      if (w.egressCharges <= 0) return [line('出站封锁已经用完（本局 1 次）。', 'err')];
+      w.egressCharges -= 1;
+      w.egressBlockUntil = w.tick + 1;
+      this.tick();
+      return [
+        line('已临时封禁出站流量 2 回合，红队无法 exfil。', 'ok'),
+        line('边界：只能拖时间，不能收回已经读到的 flag。', 'warn'),
+      ];
+    }
+
+    cmdHoneypot() {
+      const blocked = this.blueOnly();
+      if (blocked) return blocked;
+      const ended = this.ended();
+      if (ended) return ended;
+      const w = this.world;
+      if (w.honeypotCharges <= 0) return [line('蜜罐已经用完（本局 1 次）。', 'err')];
+      w.honeypotCharges -= 1;
+      w.honeypotActive = true;
+      this.tick();
+      return [
+        line('已部署一个假服务作为蜜罐。', 'ok'),
+        line('红队下一次扫描会命中它：蓝队溯源 +15%。', 'dim'),
       ];
     }
 

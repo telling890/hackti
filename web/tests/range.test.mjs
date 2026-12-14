@@ -131,6 +131,8 @@ test('完整链路拿到 flag', () => {
   assert.equal(engine.world.flagRead, false);
   engine.run('cat /var/www/html/flag.txt');
   assert.equal(engine.world.flagRead, true);
+  engine.run('exfil');
+  assert.equal(engine.world.exfiltrated, true);
 });
 
 test('弱口令任务：读文件拿 flag', () => {
@@ -251,6 +253,36 @@ test('status 与 help', () => {
   const engine = newEngine();
   assert.match(text(engine.run('status')), /回合/);
   assert.match(text(engine.run('help')), /nmap/);
+});
+
+test('静默扫描不触发扫描告警', () => {
+  const engine = newEngine();
+  engine.run('nmap -sS 203.0.113.10');
+  assert.equal(engine.world.alerts.some((item) => item.kind === 'scan'), false);
+});
+
+test('exfil 需要两个 flag 和 shell', () => {
+  const engine = newEngine();
+  assert.match(text(engine.run('exfil')), /还差 flag/);
+  enterWeb(engine);
+  engine.run('cat /var/www/html/flag.txt');
+  engine.run('cat /var/www/html/config.php');
+  engine.run('mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"');
+  engine.run('exfil');
+  assert.equal(engine.world.exfiltrated, true);
+});
+
+test('egress block 能暂时阻止 exfil', () => {
+  const engine = newEngine();
+  enterWeb(engine);
+  engine.run('cat /var/www/html/flag.txt');
+  engine.run('cat /var/www/html/config.php');
+  engine.run('mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"');
+  engine.world.persona = 'blue';
+  engine.run('egress block');
+  engine.world.persona = 'red';
+  assert.match(text(engine.run('exfil')), /封锁/);
+  assert.equal(engine.world.exfiltrated, false);
 });
 
 // ---------------------------------------------------------------------------

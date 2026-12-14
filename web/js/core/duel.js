@@ -59,6 +59,10 @@
         world.knownDbCreds = null;
         return [line('[蓝队 AI] 回收并轮换了数据库账号。', 'warn')];
       }
+      if (world.flagsTotal && world.flagsCount >= world.flagsTotal && !world.egressBlocked && world.egressCharges > 0) {
+        runAs(duel.engine, 'blue', 'egress block');
+        return [line('[蓝队 AI] 封禁出站流量，红队暂时无法 exfil。', 'warn')];
+      }
       if (this.difficulty !== 'novice' && duel.round % 3 === 0) {
         world.detectionBonus = Math.min(60, world.detectionBonus + 4);
         return [line('[蓝队 AI] 提高了日志留存与溯源权重。', 'dim')];
@@ -112,6 +116,11 @@
       if (!world.capturedFlags.has('db')) {
         runAs(duel.engine, 'red', 'mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"');
         this.lastAction = '查询数据库 secrets';
+        return [];
+      }
+      if (!world.exfiltrated) {
+        runAs(duel.engine, 'red', 'exfil');
+        this.lastAction = '外带数据';
         return [];
       }
       this.lastAction = '维持访问';
@@ -175,9 +184,9 @@
     }
 
     check() {
-      if (this.world.flagsTotal && this.world.flagsCount >= this.world.flagsTotal) {
+      if (this.world.exfiltrated) {
         this.winner = 'red';
-        this.statusNote = '红队拿到全部 flag';
+        this.statusNote = '红队拿齐 flag 并 exfil';
         return;
       }
       if (this.world.detection >= 100) {

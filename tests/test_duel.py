@@ -31,6 +31,9 @@ class DuelTest(unittest.TestCase):
             "cat /var/www/html/flag.txt",
             "cat /var/www/html/config.php",
             'mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"',
+            "nmap -sS 203.0.113.10",
+            "nmap -sS 203.0.113.10",
+            "exfil",
         ):
             if duel.winner:
                 break

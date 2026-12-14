@@ -63,6 +63,13 @@ class World:
         self.blue_trace = 0
         self.detection_bonus = 0
         self.tutorial = False
+        self.exfiltrated = False
+        self.egress_block_until = 0
+        self.proxy_charges = 2
+        self.wipe_charges = 1
+        self.egress_charges = 1
+        self.honeypot_charges = 1
+        self.honeypot_active = False
         self.attacker = dict(scenario.get("attacker", {}))
         self.attacker_ip = str(self.attacker.get("ip", "203.0.113.77"))
         self.attacker_user = str(self.attacker.get("user", "kali"))
@@ -186,7 +193,17 @@ class World:
         self._pid += 7
         return self._pid
 
-    def add_flow(self, src_host: str, dst_host: str, dport: int, *, payload: str = "", proto: str = "tcp", bytes_: int = 0) -> dict[str, Any]:
+    def add_flow(
+        self,
+        src_host: str,
+        dst_host: str,
+        dport: int,
+        *,
+        payload: str = "",
+        proto: str = "tcp",
+        bytes_: int = 0,
+        stealth: bool = False,
+    ) -> dict[str, Any]:
         src = self.hosts.get(src_host)
         dst = self.hosts.get(dst_host)
         src_ip = src.ip if src else (self.attacker_ip if src_host == "ATK" else src_host)
@@ -202,6 +219,7 @@ class World:
             "proto": proto,
             "bytes": int(bytes_ or (120 + (self.tick * 53 + dport) % 900)),
             "payload": payload,
+            "stealth": bool(stealth),
         }
         self.flows.append(flow)
         return flow
@@ -286,6 +304,8 @@ class World:
         tick_flows = [item for item in self.flows if item["tick"] == self.tick]
         by_source: dict[str, set[int]] = {}
         for item in tick_flows:
+            if item.get("stealth"):
+                continue
             if item["dst_host"] == "ATK":
                 continue
             by_source.setdefault(str(item["src_host"]), set()).add(int(item["dst_port"]))
@@ -297,6 +317,10 @@ class World:
                 )
                 self._raise("scan", f"来源 {source_ip} 在短时间内探测了 {len(ports)} 个端口")
                 break
+
+    @property
+    def egress_blocked(self) -> bool:
+        return self.tick <= int(self.egress_block_until)
 
         failures = [
             item for item in self.auth if item["tick"] == self.tick and not item["success"]

@@ -75,9 +75,9 @@
     <tr><td>flag 1</td><td>WEB-01 <code>/var/www/html/flag.txt</code></td><td>别让红队读到</td></tr>
     <tr><td>flag 2</td><td>DB-01 <code>prod.secrets</code></td><td>别让红队查库</td></tr>
     <tr><td>输</td><td>怀疑度到 100%，或回合耗尽没拿齐</td><td>红队拿齐两个 flag</td></tr>
-    <tr><td>赢</td><td>拿齐两个 flag</td><td>撑到回合耗尽，或红队怀疑度 100%</td></tr>
+    <tr><td>赢</td><td>拿齐两个 flag 并 <code>exfil</code></td><td>撑到回合耗尽，或红队怀疑度 100%</td></tr>
   </table>
-  <div class="note">游戏里输入 <code>tutorial red</code> 或 <code>tutorial blue</code> 进入 7 步教学；输入 <code>guide</code> 打开内置手册。</div>
+  <div class="note">游戏里输入 <code>tutorial red</code>（8 步）或 <code>tutorial blue</code>（7 步）进入教学；输入 <code>guide</code> 打开内置手册。</div>
 
   <h2 id="ui">2. 界面与终端</h2>
   <p>左边是终端，右边是 HUD：目标、两个 flag、怀疑度、蓝队溯源、AI 最近动作、主机列表。没有按钮，所有操作都是命令。</p>
@@ -110,12 +110,17 @@ curl "http://203.0.113.10/uploads/shell.php?cmd=id"</code></pre>
   <pre><code>hydra -l admin -P rockyou.txt ssh://203.0.113.10
 ssh admin@203.0.113.10</code></pre>
   <p><code>hydra</code> 只打弱口令字典；如果蓝队重置成强口令，它会返回 <code>0 valid passwords</code>，这时改走 Web 上传点。</p>
+  <p>想安静一点，可以用 <code>nmap -sS 203.0.113.10</code>：只确认端口，不触发扫描告警，但看不到版本。</p>
   <h3>3.3 拿两个 flag</h3>
   <pre><code>cat /var/www/html/flag.txt
 cat /var/www/html/config.php
 mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"</code></pre>
-  <p>第二个 flag 在数据库里；数据库不在公网，必须已经站在 WEB-01 上。HUD 的 FLAGS 到 2/2 就赢。</p>
-  <h3>3.4 被拦住怎么办</h3>
+  <p>第二个 flag 在数据库里；数据库不在公网，必须已经站在 WEB-01 上。HUD 的 FLAGS 到 2/2 后还要 exfil。</p>
+  <h3>3.4 外带数据</h3>
+  <pre><code>exfil</code></pre>
+  <p>两个 flag 都拿到还不够，必须 <code>exfil</code> 把数据带出去。蓝队可能用 <code>egress block</code> 封出站一回合；等封锁结束再试。</p>
+  <p>本局资源：<code>proxy rotate</code> 2 次；<code>wipe</code> 1 次（清日志，怀疑度 -25）。</p>
+  <h3>3.5 被拦住怎么办</h3>
   <ul>
     <li><strong>nmap 全 filtered / 连接超时：</strong>IP 被封，输入 <code>proxy rotate</code>。清掉防火墙，但怀疑度 +12。</li>
     <li><strong>upload.php 403：</strong>蓝队打了 WAF 或补丁，改走 SSH。</li>
@@ -150,6 +155,10 @@ edr kill shell</code></pre>
     <tr><td><code>reset db</code></td><td>轮换数据库账号</td><td>不能收回已经读走的数据</td></tr>
     <tr><td><code>edr kill shell</code></td><td>杀掉 Web 进程派生的 shell</td><td>攻击者可能重新上传</td></tr>
   </table>
+  <h3>4.4 高级控制</h3>
+  <pre><code>egress block
+honeypot</code></pre>
+  <p><code>egress block</code> 本局 1 次，封目标出站 1 回合，拖住红队 exfil；<code>honeypot</code> 本局 1 次，红队下一次扫描会命中诱饵，蓝队溯源 +15%。</p>
 
   <h2 id="ai">5. 对手 AI 与怀疑度</h2>
   <h3>蓝队 AI（你当红队）</h3>
@@ -164,8 +173,9 @@ edr kill shell</code></pre>
   </ul>
   <h3>怀疑度</h3>
   <p>每条告警约 +18，每个动作约 +3（超过 2 个后），<code>proxy rotate</code> +12。到 100% 红队判负。红队要少做无效扫描；蓝队要逼红队多做动作。</p>
+  <p>红队拿齐 flag 后，蓝队 AI 会用一次 <code>egress block</code> 拖住 exfil；红队等封锁结束再 <code>exfil</code>。</p>
 
-  <h2 id="walk">6. 一局示例：红队 7 回合</h2>
+  <h2 id="walk">6. 一局示例：红队 9 回合</h2>
   <table>
     <tr><th>回合</th><th>命令</th><th>结果</th></tr>
     <tr><td>1</td><td><code>nmap -sV 203.0.113.10</code></td><td>22/80 开放；蓝队 AI 封 IP</td></tr>
@@ -174,7 +184,9 @@ edr kill shell</code></pre>
     <tr><td>4</td><td><code>ssh admin@203.0.113.10</code></td><td>进入 WEB-01</td></tr>
     <tr><td>5</td><td><code>cat /var/www/html/flag.txt</code></td><td>flag 1/2</td></tr>
     <tr><td>6</td><td><code>cat /var/www/html/config.php</code></td><td>拿到 dbadmin / S3cretDb!</td></tr>
-    <tr><td>7</td><td><code>mysql ... -e "select * from secrets"</code></td><td>flag 2/2，红队胜</td></tr>
+    <tr><td>7</td><td><code>mysql ... -e "select * from secrets"</code></td><td>flag 2/2；蓝队 AI 封出站</td></tr>
+    <tr><td>8</td><td><code>nmap -sS 203.0.113.10</code> 等一回合</td><td>等 egress 封锁结束</td></tr>
+    <tr><td>9</td><td><code>exfil</code></td><td>红队胜</td></tr>
   </table>
   <p>蓝队示例：<code>alerts</code> → <code>reset ssh</code> → <code>iptables ... DROP</code> → <code>patch upload</code> → <code>edr kill shell</code> → <code>trace</code>，然后反复封 IP / 换口令拖到 14 回合。</p>
 

@@ -52,6 +52,10 @@ class MissionTest(EngineBase):
 
 
 class RedChainTest(EngineBase):
+    def test_stealth_scan_is_quiet(self) -> None:
+        self.run_cmd("nmap -sS 203.0.113.10")
+        self.assertFalse(any(item.kind == "scan" for item in self.world.alerts))
+
     def test_nmap_finds_services(self) -> None:
         output = self.run_cmd("nmap -sV 203.0.113.10")
         self.assertIn("OpenSSH", output)
@@ -118,6 +122,31 @@ class RedChainTest(EngineBase):
         engine.run("cat /var/www/html/config.php")
         output = text(engine.run('mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"'))
         self.assertIn("FLAG{pivot", output)
+
+    def test_exfil_requires_both_flags(self) -> None:
+        self.enter_web()
+        self.run_cmd("cat /var/www/html/config.php")
+        output = self.run_cmd("exfil")
+        self.assertIn("还差 flag", output)
+        self.assertFalse(self.world.exfiltrated)
+
+    def test_egress_blocks_exfil(self) -> None:
+        self.enter_web()
+        self.run_cmd("cat /var/www/html/flag.txt")
+        self.run_cmd("cat /var/www/html/config.php")
+        self.run_cmd('mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"')
+        self.run_cmd("persona blue")
+        self.run_cmd("egress block")
+        self.run_cmd("persona red")
+        self.assertIn("封锁", self.run_cmd("exfil"))
+        self.assertFalse(self.world.exfiltrated)
+
+    def test_honeypot_adds_trace(self) -> None:
+        self.run_cmd("persona blue")
+        self.run_cmd("honeypot")
+        self.run_cmd("persona red")
+        self.run_cmd("nmap -sS 203.0.113.10")
+        self.assertGreaterEqual(self.world.blue_trace, 15)
 
 
 class DefenseTest(EngineBase):

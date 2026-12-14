@@ -76,6 +76,16 @@ class BlueAI:
             world.known_db_creds = None
             return [out("[蓝队 AI] 回收并轮换了数据库账号。", "warn")]
 
+        # 5) 红队拿齐 flag：封出站，拖住 exfil
+        if (
+            world.flags_total
+            and world.flags_count >= world.flags_total
+            and not world.egress_blocked
+            and world.egress_charges > 0
+        ):
+            _run_as(duel.engine, "blue", "egress block")
+            return [out("[蓝队 AI] 封禁出站流量，红队暂时无法 exfil。", "warn")]
+
         if self.difficulty != "novice" and duel.round % 3 == 0:
             world.detection_bonus = min(60, world.detection_bonus + 4)
             return [out("[蓝队 AI] 提高了日志留存与溯源权重。", "dim")]
@@ -133,6 +143,10 @@ class RedAI:
                 'mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"',
             )
             self.last_action = "查询数据库 secrets"
+            return []
+        if not world.exfiltrated:
+            _run_as(duel.engine, "red", "exfil")
+            self.last_action = "外带数据"
             return []
         self.last_action = "维持访问"
         return []
@@ -196,9 +210,9 @@ class Duel:
     # ------------------------------------------------------------------
     def _check(self) -> None:
         world = self.world
-        if world.flags_total and world.flags_count >= world.flags_total:
+        if world.exfiltrated:
             self.winner = "red"
-            self.status_note = "红队拿到全部 flag"
+            self.status_note = "红队拿齐 flag 并 exfil"
             return
         if world.detection >= 100:
             self.winner = "blue"

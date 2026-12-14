@@ -1,7 +1,7 @@
 # HACKTI
 
 **红蓝对抗的黑客游戏。** 选边，进终端，直接和 AI 打一局：
-红队 14 回合内拿齐两个 flag；蓝队守住，或者把红队打到 100% 暴露。
+红队 14 回合内拿齐两个 flag 并 exfil；蓝队守住，或者把红队打到 100% 暴露。
 没有 SOC 仪表盘、没有合同列表、没有生活线——启动就是选边和终端。
 
 > 所有目标、账号、漏洞均为虚构；不连接任何真实网络，不包含真实恶意代码。
@@ -22,7 +22,7 @@ STEP 1/6 · 侦察
 先看目标开放了什么。输入：nmap -sV 203.0.113.10
 ```
 
-红队教程 7 步：确认身份 → 侦察 → 弱口令 → 登录 → 拿 Web flag → 读配置 → 查库。
+红队教程 8 步：确认身份 → 侦察 → 弱口令 → 登录 → 拿 Web flag → 读配置 → 查库 → exfil。
 蓝队教程 7 步：确认身份 → 看告警 → 封 IP → 重置口令 → 修上传 → 杀 shell → 看证据。
 输入 `hint` 看提示，`skip` 跳过，`abort` 退出。
 
@@ -47,10 +47,12 @@ analyst@soc:~$ trace
 
 ### 红队
 
-- 目标：14 回合内拿到 **WEB-01 `flag.txt`** 和 **DB-01 `prod.secrets`** 两个 flag。
+- 目标：14 回合内拿到 **WEB-01 `flag.txt`** 和 **DB-01 `prod.secrets`** 两个 flag，并 `exfil` 外带。
 - 工具：`nmap` / `gobuster` / `hydra` / `ssh` / `curl` / `mysql` / `cat` / `sudo`
 - 蓝队 AI 会封 IP、打上传补丁、重置口令、杀 shell、轮换数据库账号。
-- 被封时用 `proxy rotate` 换出口，代价是怀疑度 +12。
+- 被封时用 `proxy rotate` 换出口，代价是怀疑度 +12；本局只有 **2 次**。
+- 高级操作：`nmap -sS` 静默扫描（不触发扫描告警，但不抓版本）；`wipe` 清日志（1 次，怀疑度 -25）。
+- 拿齐 flag 后还要 `exfil`；蓝队可能封出站，拖你 1 回合。
 - 怀疑度到 100% 就输。
 
 ### 蓝队
@@ -59,6 +61,7 @@ analyst@soc:~$ trace
 - 取证：`alerts` / `sensors` / `netflow` / `http-log` / `auth-log` / `edr` / `trace`
 - 控制：`iptables -A INPUT -s <ip> -j DROP` / `waf block <path>`
 - 根治：`patch upload` / `reset ssh` / `reset db` / `edr kill shell`
+- 高级操作：`egress block` 封出站（1 次，拖住 exfil）；`honeypot` 部署蜜罐（1 次，红队扫描时溯源 +15%）。
 - 红队 AI 会换出口、重试爆破；只靠封 IP 不够。
 
 ---
@@ -74,7 +77,7 @@ analyst@soc:~$ trace
 
 ![内置手册](design/realops/截图-HACKTI手册.png)
 
-![红队对抗](design/realops/截图-HACKTI红队对抗.png)
+![红队对抗](design/realops/截图-HACKTI新玩法.png)
 
 ![蓝队对抗](design/realops/截图-HACKTI蓝队对抗.png)
 
@@ -122,9 +125,9 @@ py -3.10 -m http.server 8123
 ## 测试
 
 ```powershell
-py -3.10 -m pytest tests -q        # 40 passed
+py -3.10 -m pytest tests -q        # 44 passed
 cd web
-node tests/range.test.mjs          # 24/24
+node tests/range.test.mjs          # 27/27
 node tools/browser-app.mjs         # 23/23（需要本机 Chrome/Edge）
 ```
 

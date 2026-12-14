@@ -25,6 +25,7 @@ class TutorialTest(unittest.TestCase):
             "cat /var/www/html/flag.txt",
             "cat /var/www/html/config.php",
             'mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"',
+            "exfil",
         ):
             tutorial.command(command)
         self.assertTrue(tutorial.completed)
