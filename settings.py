@@ -47,7 +47,7 @@ UPGRADES_FILE = DATA_DIR / "upgrades.json"
 DECISIONS_FILE = DATA_DIR / "decisions.json"
 DIFFICULTY_FILE = DATA_DIR / "difficulty.json"
 OPS_FILE = DATA_DIR / "ops.json"
-RANGE_FILE = DATA_DIR / "range_lab.json"
+RANGE_FILE = DATA_DIR / "range_missions.json"
 SAVE_FILE = SAVE_DIR / "savegame.json"
 HISTORY_FILE = SAVE_DIR / "history.json"
 
@@ -163,27 +163,27 @@ COST_PROTECT_BACKUP = (1, 70)
 # ---------------------------------------------------------------------------
 # 颜色（深色安全监控中心风格）
 # ---------------------------------------------------------------------------
-BG = (9, 13, 20)
-BG_GRID = (17, 24, 35)
-PANEL_BG = (16, 23, 34)
-PANEL_BG_ALT = (21, 31, 45)
-PANEL_HEADER = (23, 34, 49)
-PANEL_BORDER = (38, 54, 74)
-PANEL_BORDER_LIGHT = (56, 78, 104)
-TEXT = (226, 235, 244)
-TEXT_DIM = (137, 156, 178)
-TEXT_FAINT = (88, 104, 124)
-ACCENT = (0, 224, 255)
-ACCENT_DARK = (0, 110, 132)
-GREEN = (64, 208, 130)
-YELLOW = (240, 196, 60)
-ORANGE = (240, 140, 50)
-RED = (236, 88, 84)
-PURPLE = (168, 120, 230)
+BG = (5, 8, 6)
+BG_GRID = (11, 21, 16)
+PANEL_BG = (8, 17, 13)
+PANEL_BG_ALT = (11, 24, 18)
+PANEL_HEADER = (14, 31, 23)
+PANEL_BORDER = (27, 58, 42)
+PANEL_BORDER_LIGHT = (43, 90, 64)
+TEXT = (217, 255, 231)
+TEXT_DIM = (143, 185, 161)
+TEXT_FAINT = (91, 125, 104)
+ACCENT = (61, 255, 139)
+ACCENT_DARK = (15, 122, 67)
+GREEN = (81, 224, 143)
+YELLOW = (255, 209, 102)
+ORANGE = (255, 154, 77)
+RED = (255, 93, 108)
+PURPLE = (177, 140, 255)
 TUTORIAL = (174, 142, 255)
 TUTORIAL_LIGHT = (224, 214, 255)
 TUTORIAL_DARK = (104, 78, 180)
-BLUE = (84, 160, 240)
+BLUE = (92, 200, 255)
 WHITE = (255, 255, 255)
 BLACK = (0, 0, 0)
 

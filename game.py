@@ -315,15 +315,15 @@ class Game:
         self.audio.play_ambient()
         self.recompute_availability("开局网络状态")
         self.start_turn()
-        self.push_message("提示：先看告警和日志，再决定隔离或删除邮件。", settings.ACCENT)
+        self.push_message("提示：这是蓝队回合。先取证，再控制；想练红队就去主菜单的靶场。", settings.ACCENT)
         self.push_message(
             "真实攻防：按 ~ 或点击「实战终端」——先取证，再选控制点。",
             settings.ACCENT,
         )
-        self.push_message("主管·陈可：今晚客户在催交付，任何停服都要先报备。", settings.TEXT_DIM)
-        self.push_message("安全平台：告警等级在调查前显示为“待评估”，先调查再处置更稳。", settings.TEXT_DIM)
-        self.push_message("公关·林岚：如果媒体来问，先别擅自回应，把情况同步给我。", settings.PURPLE)
-        self.push_message("IT 运维·阿哲：备份服务器在 BAK-01，别等数据库被加密才想起它。", settings.ORANGE)
+        self.push_message("红队·K：我刚从靶场打了一遍。别让我赢得太轻松。", settings.TEXT_DIM)
+        self.push_message("传感器：告警等级在调查前显示为“待评估”，先取证再处置更稳。", settings.TEXT_DIM)
+        self.push_message("调度·林：客户和媒体都是模拟的，但代价按真的算。", settings.PURPLE)
+        self.push_message("运维·阿哲：备份在 BAK-01，别等数据库被加密才想起它。", settings.ORANGE)
         if briefing:
             self.briefing.open()
 

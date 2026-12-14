@@ -21,7 +21,7 @@ class DevicePanel:
     def draw(self, surface: pygame.Surface, game: "object") -> None:
         device = game.selected_device()
         alert = game.selected_alert
-        title = f"设备详情 · {device.name}" if device else "值班简报"
+        title = f"设备详情 · {device.name}" if device else "任务简报"
         service_views = game.services.views(game.devices)
         outages = [view for view in service_views if view.interrupted]
         if outages:
@@ -35,7 +35,7 @@ class DevicePanel:
             tiny = draw_utils.get_font(10)
             surface.blit(
                 draw_utils.get_font(13, True).render(
-                    "夜班目标：在 08:00 前阻止全部攻击链，并尽量保持业务在线。",
+                        "本局目标：在 08:00 前阻止全部攻击链，并尽量保持业务在线。",
                     True,
                     settings.TEXT,
                 ),

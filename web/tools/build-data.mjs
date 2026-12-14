@@ -25,7 +25,7 @@ const files = {
   difficulty: 'difficulty.json',
   random_events: 'random_events.json',
   ops: 'ops.json',
-  range_lab: 'range_lab.json',
+  range_missions: 'range_missions.json',
 };
 
 const datasets = {};
@@ -49,7 +49,7 @@ const out = `/* 自动生成，请勿手改；来源：../data/*.json
   ZDD.data.difficulty = ${JSON.stringify(datasets.difficulty)};
   ZDD.data.random_events = ${JSON.stringify(datasets.random_events)};
   ZDD.data.ops = ${JSON.stringify(datasets.ops)};
-  ZDD.data.range_lab = ${JSON.stringify(datasets.range_lab)};
+  ZDD.data.range_missions = ${JSON.stringify(datasets.range_missions)};
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 `;
 

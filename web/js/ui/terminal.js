@@ -314,6 +314,11 @@
         this.statusEl.textContent = '';
         return;
       }
+      if (this.rangeMode && this.rangeEngine) {
+        const world = this.rangeEngine.world;
+        this.statusEl.textContent = `任务 ${world.code} ${world.name} · 回合 ${Math.min(world.tick, world.maxTicks)}/${world.maxTicks} · 告警 ${world.alerts.length}`;
+        return;
+      }
       const player = this.game.player;
       const short = this.compactMode();
       const parts = short
@@ -1521,4 +1526,3 @@
 
   ZDD.Terminal = Terminal;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
-

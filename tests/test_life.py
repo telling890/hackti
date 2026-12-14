@@ -457,7 +457,7 @@ class LifeLineTest(unittest.TestCase):
         game.draw()
         cells = game.dashboard._cells(game)
         life_cell = next(item for item in cells if item.get("kind") == "life")
-        self.assertEqual(life_cell["label"], "值班员状态")
+        self.assertEqual(life_cell["label"], "操作员状态")
         self.assertEqual([row[0] for row in life_cell["life"]], ["energy", "mood", "family"])
         self.assertIsNotNone(game.dashboard.life_rect)
         assert game.dashboard.life_rect is not None

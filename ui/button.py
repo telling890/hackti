@@ -18,14 +18,14 @@ class Button:
     """
 
     STYLE_COLORS = {
-        "default": (settings.PANEL_BG_ALT, (30, 43, 60), settings.PANEL_BORDER, settings.TEXT),
-        "primary": ((0, 92, 112), (0, 122, 146), settings.ACCENT, settings.WHITE),
-        "danger": ((74, 30, 34), (96, 38, 42), settings.RED, settings.TEXT),
-        "ghost": (settings.PANEL_BG, (26, 37, 52), settings.PANEL_BORDER, settings.TEXT_DIM),
-        "success": ((22, 62, 48), (30, 84, 62), settings.GREEN, settings.TEXT),
-        "info": ((22, 48, 76), (30, 62, 96), settings.BLUE, settings.TEXT),
-        "warning": ((68, 52, 24), (88, 68, 30), settings.ORANGE, settings.TEXT),
-        "purple": ((48, 34, 72), (62, 45, 92), settings.PURPLE, settings.TEXT),
+        "default": (settings.PANEL_BG_ALT, (18, 40, 30), settings.PANEL_BORDER, settings.TEXT),
+        "primary": ((8, 48, 30), (12, 72, 44), settings.ACCENT, settings.WHITE),
+        "danger": ((52, 18, 22), (74, 26, 30), settings.RED, settings.TEXT),
+        "ghost": (settings.PANEL_BG, (18, 36, 28), settings.PANEL_BORDER, settings.TEXT_DIM),
+        "success": ((10, 48, 30), (14, 70, 44), settings.GREEN, settings.TEXT),
+        "info": ((10, 34, 50), (14, 52, 74), settings.BLUE, settings.TEXT),
+        "warning": ((52, 38, 16), (72, 52, 22), settings.ORANGE, settings.TEXT),
+        "purple": ((36, 26, 54), (50, 36, 74), settings.PURPLE, settings.TEXT),
     }
 
     def __init__(
@@ -92,8 +92,8 @@ class Button:
             self.style, self.STYLE_COLORS["default"]
         )
         if not self.enabled:
-            fill = (20, 28, 38)
-            border_color = (32, 43, 57)
+            fill = (12, 20, 16)
+            border_color = (24, 38, 30)
             text_color = settings.TEXT_FAINT
         else:
             fill = hover_fill if hover else base
@@ -105,7 +105,7 @@ class Button:
         pygame.draw.rect(surface, fill, rect, border_radius=6)
         pygame.draw.rect(surface, border_color, rect, 1, border_radius=6)
         if not self.enabled:
-            pygame.draw.line(surface, (26, 35, 47), (rect.x + 8, rect.y + 8), (rect.right - 8, rect.y + 8))
+            pygame.draw.line(surface, (22, 34, 26), (rect.x + 8, rect.y + 8), (rect.right - 8, rect.y + 8))
 
         if self.flash > 0 and self.enabled:
             overlay = pygame.Surface(rect.size, pygame.SRCALPHA)

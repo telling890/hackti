@@ -58,7 +58,7 @@ class Dashboard:
             (rect.x, rect.bottom - 1),
             (rect.right, rect.bottom - 1),
         )
-        # 值班员状态格：悬停解释三条数值各自影响什么（真正绘制在 draw_tooltip 里，
+        # 操作员状态格：悬停解释三条数值各自影响什么（真正绘制在 draw_tooltip 里，
         # 这样提示框不会被后画的面板盖住）
         mouse = pygame.mouse.get_pos()
         self._tooltip_pos = (
@@ -142,7 +142,7 @@ class Dashboard:
             },
             {
                 # 生活线：三种数值合成一格，避免顶栏被拆成 3 格后溢出
-                "label": "值班员状态",
+                    "label": "操作员状态",
                 "kind": "life",
                 "life": [
                     (key, int(getattr(player, key))) for key in settings.LIFE_KEYS
@@ -284,11 +284,11 @@ class Dashboard:
 
     # ------------------------------------------------------------------
     def _draw_life_cell(self, surface: pygame.Surface, x: int, width: int, cell: dict[str, object]) -> None:
-        """值班员状态：三行「体 / 心 / 家 + 数值 + 细条」，压进 56px 顶栏。"""
+        """操作员状态：三行「体 / 心 / 家 + 数值 + 细条」，压进 56px 顶栏。"""
         self.life_rect = pygame.Rect(x, self.rect.y, width, self.rect.height)
         label_font = draw_utils.get_font(settings.FONT_TINY)
         value_font = draw_utils.get_font(11, True)
-        label = label_font.render(str(cell.get("label", "值班员状态")), True, settings.TEXT_DIM)
+        label = label_font.render(str(cell.get("label", "操作员状态")), True, settings.TEXT_DIM)
         surface.blit(label, (x + 6, self.rect.y + 1))
 
         rows = cell.get("life") or []

@@ -237,11 +237,11 @@
       this.audio.playAmbient();
       this.recomputeAvailability('开局网络状态');
       this.startTurn();
-      this.pushMessage('提示：先看告警和日志，再决定隔离或删除邮件。', 'accent');
-      this.pushMessage('主管·陈可：今晚客户在催交付，任何停服都要先报备。', 'dim');
-      this.pushMessage('安全平台：告警等级在调查前显示为“待评估”，先调查再处置更稳。', 'dim');
-      this.pushMessage('公关·林岚：如果媒体来问，先别擅自回应，把情况同步给我。', 'purple');
-      this.pushMessage('IT 运维·阿哲：备份服务器在 BAK-01，别等数据库被加密才想起它。', 'orange');
+      this.pushMessage('提示：这是蓝队回合。先取证，再控制；想练红队就去主菜单的靶场。', 'accent');
+      this.pushMessage('红队·K：我刚从靶场打了一遍。别让我赢得太轻松。', 'dim');
+      this.pushMessage('传感器：告警等级在调查前显示为“待评估”，先取证再处置更稳。', 'dim');
+      this.pushMessage('调度·林：客户和媒体都是模拟的，但代价按真的算。', 'purple');
+      this.pushMessage('运维·阿哲：备份在 BAK-01，别等数据库被加密才想起它。', 'orange');
       this.pushMessage(
         `音效${this.audio.muted ? '已关闭' : '已开启'}：按 M 切换，F1 手册里可以播放测试音。`,
         'dim',

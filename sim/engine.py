@@ -16,17 +16,21 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlparse
 
-from sim.world import World, build_world
+from sim.world import World, build_world, load_missions
 from systems.console import Line, out
 
 
 class RangeEngine:
     def __init__(self, world: World) -> None:
         self.world = world
+        self.missions: list[dict[str, Any]] = []
+        self.mission_id = world.range_id
         self.history: list[str] = []
         self.commands_run: list[str] = []
         self.handlers: dict[str, Callable[[list[str]], list[Line]]] = {
             "help": self.cmd_help,
+            "missions": self.cmd_missions,
+            "mission": self.cmd_mission,
             "status": self.cmd_status,
             "clear": self.cmd_clear,
             "exit": self.cmd_exit,
@@ -64,8 +68,18 @@ class RangeEngine:
 
     # ------------------------------------------------------------------
     @classmethod
-    def load(cls, path: Path | str | None = None) -> "RangeEngine":
-        return cls(build_world(path))
+    def load(cls, mission_id: str | None = None, path: Path | str | None = None) -> "RangeEngine":
+        missions = load_missions(path)
+        chosen = missions[0]
+        if mission_id:
+            for item in missions:
+                if str(item.get("id", "")) == str(mission_id):
+                    chosen = item
+                    break
+        engine = cls(World(chosen))
+        engine.missions = missions
+        engine.mission_id = str(chosen.get("id", ""))
+        return engine
 
     @property
     def prompt(self) -> str:
@@ -124,6 +138,15 @@ class RangeEngine:
     def _is_blue(self) -> bool:
         return self.world.persona == "blue"
 
+    def _source_host(self) -> str:
+        """命令从哪台主机发出：攻击机，或当前已登录的跳板机。"""
+        host = str(self.world.shell_host)
+        return "ATK" if host == "ATK" else host
+
+    def _source_ip(self) -> str:
+        host = self.world.hosts.get(self._source_host())
+        return host.ip if host is not None else self.world.attacker_ip
+
     def _red_only(self) -> list[Line] | None:
         if self._is_blue():
             return [out("蓝队视角不能替攻击者操作。输入 persona red 切回红队。", "err")]
@@ -150,20 +173,54 @@ class RangeEngine:
     def cmd_help(self, args: list[str]) -> list[Line]:
         return [
             out("红蓝靶场 · 命令", "head"),
+            out("任务：missions 看全部；mission <id> 重开某个任务"),
             out("红队：nmap gobuster hydra ssh curl mysql cat ls ps netstat sudo"),
             out("蓝队：alerts sensors netflow http-log auth-log iptables waf edr patch"),
-            out("通用：persona red|blue status trace debrief clear exit"),
+            out("通用：persona red|blue status trace debrief exit clear"),
             out("示例：nmap -sV 203.0.113.10 → gobuster dir -u http://203.0.113.10 -w common.txt", "dim"),
             out("      curl -F \"file=@shell.php\" http://203.0.113.10/upload.php", "dim"),
             out("      persona blue → iptables -A INPUT -s 203.0.113.77 -j DROP", "dim"),
         ]
+
+    def cmd_missions(self, args: list[str]) -> list[Line]:
+        if not self.missions:
+            return [out("没有可用任务。", "warn")]
+        lines = [out("红蓝靶场 · 任务列表", "head")]
+        for item in self.missions:
+            mark = "▶" if str(item.get("id")) == self.mission_id else " "
+            lines.append(
+                out(
+                    f" {mark} {item.get('code', '—')}  {item.get('name', '?')}  [{item.get('difficulty', '')}]  "
+                    f"id={item.get('id', '')}",
+                    "ok" if mark == "▶" else "out",
+                )
+            )
+            lines.append(out(f"      {str(item.get('briefing', '')).splitlines()[0] if item.get('briefing') else ''}", "dim"))
+        lines.append(out("切换：mission <id>，例如 mission weak-ssh", "hint"))
+        return lines
+
+    def cmd_mission(self, args: list[str]) -> list[Line]:
+        if not args:
+            return self.cmd_missions(args)
+        target = str(args[0])
+        chosen = next((item for item in self.missions if str(item.get("id")) == target), None)
+        if chosen is None:
+            return [out(f"没有这个任务：{target}（输入 missions 查看）", "err")]
+        self.world = World(chosen)
+        self.mission_id = target
+        lines = [out(f"已载入任务 {chosen.get('code', '')} · {chosen.get('name', '')}（{chosen.get('difficulty', '')}）", "ok")]
+        for row in str(chosen.get("briefing", "")).splitlines():
+            lines.append(out(row, "dim" if row else "out"))
+        lines.append(out("先 nmap -sV <目标>；输入 missions 可切换任务。", "hint"))
+        return lines
 
     def cmd_status(self, args: list[str]) -> list[Line]:
         w = self.world
         host = w.shell_host
         shell = "无" if not w.shell_uploaded else ("已失效" if w.shell_dead else "存活")
         lines = [
-            out(f"回合 {min(w.tick, w.max_ticks)}/{w.max_ticks}  ·  {w.clock}  ·  身份 {w.persona}", "head"),
+            out(f"任务 {w.code} · {w.name}（{w.difficulty}）", "head"),
+            out(f"回合 {min(w.tick, w.max_ticks)}/{w.max_ticks}  ·  {w.clock}  ·  身份 {w.persona}"),
             out(f"当前 shell：{host}（{w.shell_user}）  目录 {w.cwd}"),
             out(f"告警 {len(w.alerts)} 条 · 失败 {w.failed} 次 · webshell {shell}"),
             out(f"防火墙规则 {len(w.firewall)} 条 · WAF 规则 {len(w.waf_rules)} 条 · 上传点补丁 {'已装' if w.patched_upload else '未装'}"),
@@ -176,6 +233,11 @@ class RangeEngine:
         return [out("", "clear")]
 
     def cmd_exit(self, args: list[str]) -> list[Line]:
+        if self.world.shell_host != "ATK":
+            self.world.shell_host = "ATK"
+            self.world.shell_user = self.world.attacker_user
+            self.world.cwd = str(self.world.attacker.get("cwd", "/home/kali"))
+            return [out("已退出目标 shell，回到攻击机。", "ok")]
         return [out("", "exit")]
 
     def cmd_persona(self, args: list[str]) -> list[Line]:
@@ -262,13 +324,13 @@ class RangeEngine:
         if w.flag_value:
             lines.append(out(f"flag：{w.flag_value}", "ok"))
         lines.append(out("攻击链（ATT&CK）：", "head"))
-        chain = [
+        chain = list(w.scenario.get("kill_chain") or [
             ("侦察", "T1595 主动扫描", "nmap / gobuster"),
             ("初始访问", "T1190 利用公开应用", "上传点 / webshell"),
             ("执行", "T1059 命令执行", "curl cmd=…"),
             ("凭据访问", "T1552 配置文件中的凭据", "cat config.php"),
             ("收集", "T1005 从数据库收集", "mysql -e 'select …'"),
-        ]
+        ])
         for tactic, technique, tool in chain:
             lines.append(out(f"  {tactic:<6} {technique:<24} {tool}"))
         if w.alerts:
@@ -278,12 +340,8 @@ class RangeEngine:
                     out(f"  第{item.tick}回合 · {item.severity} · {item.title}（{item.sensor}）：{item.detail}", "warn")
                 )
         lines.append(out("如果重来，哪一步能被拦住：", "head"))
-        lines.append(out("  · 封 203.0.113.77：nmap 直接 filtered，后面全部做不了（最粗暴、也最容易误封）。", "dim"))
-        lines.append(out("  · WAF 拦 /upload.php：上传返回 403，webshell 根本落不了地。", "dim"))
-        lines.append(out("  · 上传点做扩展名白名单：即使文件落地，也不能当 PHP 执行。", "dim"))
-        lines.append(out("  · SSH 禁密码登录 / 换强口令：hydra 拿不到凭据。", "dim"))
-        lines.append(out("  · DB 最小权限 + 只允许 WEB 访问：拿到配置也查不了 secrets。", "dim"))
-        lines.append(out("  · EDR 杀掉 php-fpm 子进程：能中断当前 shell，但攻击者可能重传。", "dim"))
+        for lesson in (w.scenario.get("lessons") or []):
+            lines.append(out(f"  · {lesson}", "dim"))
         return lines
 
     # ------------------------------------------------------------------
@@ -311,7 +369,7 @@ class RangeEngine:
             self._tick()
             return [out(f"Failed to resolve \"{targets[0]}\".", "err")]
         w = self.world
-        if w.firewall_blocks(w.attacker_ip):
+        if w.firewall_blocks(self._source_ip()):
             w.firewall_log.append({"tick": w.tick, "src": w.attacker_ip, "action": "drop"})
             self._tick()
             return [
@@ -320,7 +378,7 @@ class RangeEngine:
                 out("All 1000 scanned ports on the host are in ignored states.", "warn"),
                 out("（防火墙把来自 203.0.113.77 的包丢了）", "hint"),
             ]
-        if not w.can_reach("ATK", host.host_id):
+        if not w.can_reach(self._source_host(), host.host_id):
             self.world.fail()
             self._tick()
             return [
@@ -338,7 +396,7 @@ class RangeEngine:
         else:
             ports = [21, 22, 80, 443, 3306, 8080]
         for port in ports:
-            w.add_flow("ATK", host.host_id, port)
+            w.add_flow(self._source_host(), host.host_id, port)
         open_ports = sorted(port for port in ports if port in host.services)
         self._tick()
         lines = [
@@ -377,7 +435,7 @@ class RangeEngine:
             self._tick()
             return [out("Error: unable to connect to the target.", "err")]
         w = self.world
-        if w.firewall_blocks(w.attacker_ip):
+        if w.firewall_blocks(self._source_ip()):
             self._tick()
             return [out("Error: dial tcp: i/o timeout（防火墙）", "err")]
         paths = {
@@ -390,7 +448,7 @@ class RangeEngine:
             "/backup.zip": (404, 0),
         }
         for path, (status, size) in paths.items():
-            w.add_http("ATK", host.host_id, "GET", path, status, body="")
+            w.add_http(self._source_host(), host.host_id, "GET", path, status, body="")
         self._tick()
         lines = [
             out("===============================================================", "dim"),
@@ -429,20 +487,20 @@ class RangeEngine:
             self._tick()
             return [out("Hydra: target does not have SSH open.", "err")]
         w = self.world
-        if w.firewall_blocks(w.attacker_ip):
+        if w.firewall_blocks(self._source_ip()):
             self._tick()
             return [out("Hydra: connect timeout（防火墙）", "err")]
-        if not w.can_reach("ATK", host.host_id):
+        if not w.can_reach(self._source_host(), host.host_id):
             self._tick()
             return [out("Hydra: connect: No route to host", "err")]
         account = user or "admin"
         for password in ("123456", "Password1", "admin123"):
-            w.add_auth(host.host_id, account, w.attacker_ip, False)
+            w.add_auth(host.host_id, account, self._source_ip(), False)
         real = host.users.get(account, {}).get("password")
         if not real:
             self._tick(2)
             return [out("Hydra: 0 valid passwords found", "warn")]
-        w.add_auth(host.host_id, account, w.attacker_ip, True)
+        w.add_auth(host.host_id, account, self._source_ip(), True)
         w.add_cred(host.host_id, account)
         self._tick(2)
         return [
@@ -472,18 +530,18 @@ class RangeEngine:
             self._tick()
             return [out("ssh: connect to host: Connection refused", "err")]
         w = self.world
-        if w.firewall_blocks(w.attacker_ip):
+        if w.firewall_blocks(self._source_ip()):
             self._tick()
             return [out("ssh: connect to host: Connection timed out", "err")]
-        if not w.can_reach("ATK", host.host_id):
+        if not w.can_reach(self._source_host(), host.host_id):
             self._tick()
             return [out("ssh: connect to host: No route to host", "err")]
         account = user or ("admin" if "admin" in host.users else next(iter(host.users), "root"))
         if not w.has_cred(host.host_id, account):
-            w.add_auth(host.host_id, account, w.attacker_ip, False)
+            w.add_auth(host.host_id, account, self._source_ip(), False)
             self._tick()
             return [out(f"{account}@{host.ip}: Permission denied (publickey,password).", "err")]
-        w.add_auth(host.host_id, account, w.attacker_ip, True)
+        w.add_auth(host.host_id, account, self._source_ip(), True)
         w.shell_host = host.host_id
         w.shell_user = account
         w.cwd = f"/home/{account}" if account != "www-data" else "/var/www/html"
@@ -510,10 +568,10 @@ class RangeEngine:
             self._tick()
             return [out("curl: (7) Failed to connect", "err")]
         w = self.world
-        if w.firewall_blocks(w.attacker_ip):
+        if w.firewall_blocks(self._source_ip()):
             self._tick()
             return [out("curl: (28) Failed to connect to host: Connection timed out", "err")]
-        if not w.can_reach("ATK", host.host_id):
+        if not w.can_reach(self._source_host(), host.host_id):
             self._tick()
             return [out("curl: (7) Failed to connect to host: No route to host", "err")]
         path = parsed.path or "/"
@@ -522,7 +580,7 @@ class RangeEngine:
         query = parse_qs(parsed.query)
         if upload and path.startswith("/upload.php"):
             if w.waf_blocks(path) or w.patched_upload:
-                w.add_http("ATK", host.host_id, "POST", path, 403, body="403 Forbidden")
+                w.add_http(self._source_host(), host.host_id, "POST", path, 403, body="403 Forbidden")
                 self._tick()
                 return [
                     out('<html><head><title>403 Forbidden</title></head><body>', "dim"),
@@ -532,7 +590,7 @@ class RangeEngine:
             w.shell_uploaded = True
             w.shell_dead = False
             w.files.append({"tick": w.tick, "host": host.host_id, "path": "/var/www/html/uploads/shell.php", "action": "created", "owner": "www-data", "size": 91})
-            w.add_http("ATK", host.host_id, "POST", path, 200, body="uploaded")
+            w.add_http(self._source_host(), host.host_id, "POST", path, 200, body="uploaded")
             w.add_file(host.host_id, "/var/www/html/uploads/shell.php", "created", owner="www-data", size=91)
             self._tick()
             return [
@@ -542,16 +600,16 @@ class RangeEngine:
             ]
         if path.startswith("/uploads/shell.php"):
             if not w.shell_uploaded or w.shell_dead:
-                w.add_http("ATK", host.host_id, "GET", path, 404, body="404")
+                w.add_http(self._source_host(), host.host_id, "GET", path, 404, body="404")
                 self._tick()
                 return [out("<html><title>404 Not Found</title></html>", "warn"), out("（webshell 不存在或已被 EDR 杀掉）", "hint")]
             command = str((query.get("cmd") or ["id"])[0])
-            w.add_http("ATK", host.host_id, "GET", path, 200, body=command)
+            w.add_http(self._source_host(), host.host_id, "GET", path, 200, body=command)
             w.add_process(host.host_id, "www-data", "sh", f"sh -c {command}", parent="php-fpm", parent_pid=812)
             result = self._web_exec(host, command)
             self._tick()
             return [out(f"$ {command}", "cmd"), out(result or "(无输出)")]
-        w.add_http("ATK", host.host_id, "GET", path, 200, body="Night Shift Shop")
+        w.add_http(self._source_host(), host.host_id, "GET", path, 200, body="Night Shift Shop")
         self._tick()
         return [out("HTTP/1.1 200 OK"), out("Night Shift Shop")]
 
@@ -613,17 +671,24 @@ class RangeEngine:
             self._tick()
             return [out("ERROR 2003 (HY000): No route to host", "err")]
         creds = w.known_db_creds or ((user, password) if user and password else None)
-        if not creds or creds[0] != "dbadmin" or creds[1] != "S3cretDb!":
+        valid = False
+        if creds:
+            account = host.users.get(creds[0])
+            valid = bool(account and str(account.get("password", "")) == str(creds[1]))
+        if not valid:
             self.world.fail()
             self._tick()
             return [out("ERROR 1045 (28000): Access denied for user 'dbadmin'@'10.0.1.20' (using password: YES)", "err")]
         w.add_db(host.host_id, creds[0], query or "select 1", rows=1)
         self._tick()
-        if "secrets" in query.lower():
-            rows = host.databases.get("prod", {}).get("secrets", [])
+        objective = w.objective or {}
+        table = str(objective.get("table", "secrets"))
+        if objective.get("type") == "db" and table.lower() in query.lower():
+            database = str(objective.get("database", "prod"))
+            rows = host.databases.get(database, {}).get(table, [])
             if rows:
                 w.flag_read = True
-                w.flag_value = str(rows[0].get("flag", ""))
+                w.flag_value = str(objective.get("value") or rows[0].get("flag", ""))
             lines = [out("+----+-------------+---------------------------+", "dim")]
             lines.append(out("| id | name        | flag                      |", "head"))
             lines.append(out("+----+-------------+---------------------------+", "dim"))
@@ -654,6 +719,15 @@ class RangeEngine:
             return [out(f"cat: {path}: No such file or directory", "err")]
         content = host.files[path]
         lines = [out(line) for line in content.splitlines()]
+        objective = w.objective or {}
+        if (
+            objective.get("type") == "file"
+            and str(objective.get("host", "")) == host.host_id
+            and str(objective.get("path", "")) == path
+        ):
+            w.flag_read = True
+            w.flag_value = str(objective.get("value", ""))
+            lines.append(out("flag 已拿到。输入 debrief 看整条链。", "ok"))
         if "db_pass" in content:
             w.known_db_creds = ("dbadmin", "S3cretDb!")
             lines.append(out("（配置文件里有数据库账号：dbadmin / S3cretDb!）", "warn"))

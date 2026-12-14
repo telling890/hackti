@@ -45,6 +45,16 @@ test('场景：两台主机，DB 只允许 WEB 访问', () => {
   assert.equal(engine.world.canReach('ATK', 'WEB-01'), true);
 });
 
+test('任务：列出并切换到弱口令', () => {
+  const engine = newEngine();
+  const list = text(engine.run('missions'));
+  assert.match(list, /上传点/);
+  assert.match(list, /弱口令/);
+  assert.match(list, /三跳横向/);
+  engine.run('mission weak-ssh');
+  assert.equal(engine.world.rangeId, 'weak-ssh');
+});
+
 test('场景：不发起任何真实网络请求', () => {
   const source = readFileSync(`${root}/js/core/range.js`, 'utf8');
   assert.ok(!source.includes('fetch('));
@@ -118,6 +128,29 @@ test('完整链路拿到 flag', () => {
   const output = text(engine.run('mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"'));
   assert.match(output, /FLAG\{/);
   assert.equal(engine.world.flagRead, true);
+});
+
+test('弱口令任务：读文件拿 flag', () => {
+  const engine = ZDD.RangeEngine.load('weak-ssh');
+  engine.run('nmap -sV 203.0.113.10');
+  engine.run('hydra -l admin -P rockyou.txt ssh://203.0.113.10');
+  engine.run('ssh admin@203.0.113.10');
+  const output = text(engine.run('cat /home/admin/flag.txt'));
+  assert.match(output, /FLAG\{weak-ssh/);
+  assert.equal(engine.world.flagRead, true);
+});
+
+test('三跳横向：必须逐级跳', () => {
+  const engine = ZDD.RangeEngine.load('pivot');
+  engine.run('nmap -sV 192.0.2.101');
+  engine.run('hydra -l wang -P rockyou.txt ssh://192.0.2.101');
+  engine.run('ssh wang@192.0.2.101');
+  assert.match(text(engine.run('mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"')), /No route/);
+  engine.run('nmap -sV 10.0.1.20');
+  engine.run('hydra -l admin -P rockyou.txt ssh://10.0.1.20');
+  engine.run('ssh admin@10.0.1.20');
+  engine.run('cat /var/www/html/config.php');
+  assert.match(text(engine.run('mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"')), /FLAG\{pivot/);
 });
 
 test('trace 显示传感器投影', () => {

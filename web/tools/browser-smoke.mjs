@@ -195,8 +195,8 @@ async function main() {
   await sleep(300);
   await screenshot('03-playing');
   check('值班界面可见', await evaluate(`!document.getElementById('play-screen').hidden`));
-  check('顶部 9 项指标（含值班员状态）', (await evaluate(`document.querySelectorAll('#metrics .metric').length`)) === 9);
-  check('顶栏「值班员状态」一格三行', (await evaluate(`document.querySelectorAll('#metrics .metric.life .life-row').length`)) === 3);
+  check('顶部 9 项指标（含操作员状态）', (await evaluate(`document.querySelectorAll('#metrics .metric').length`)) === 9);
+  check('顶栏「操作员状态」一格三行', (await evaluate(`document.querySelectorAll('#metrics .metric.life .life-row').length`)) === 3);
   check('生活格有细进度条与数字', await evaluate(`(() => {
     const rows = Array.from(document.querySelectorAll('#metrics .metric.life .life-row'));
     return rows.length === 3 && rows.every((row) => row.querySelector('.life-num') && row.querySelector('.life-track i'))

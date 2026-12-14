@@ -25,6 +25,14 @@ HACKTI 是一个可操作的网络攻防沙盒：命令会改变一个本地小�
 
 场景：`WEB-01`（公网 Web + SSH + 上传点）→ `DB-01`（仅 WEB 可达，flag 在 `prod.secrets`）。
 
+| 任务 | 难度 | 目标 |
+| --- | --- | --- |
+| `01 上传点` | 入门 | Web 上传点 → webshell → 读配置 → 查库 |
+| `02 弱口令` | 入门 | 只靠 SSH 弱口令，拿 admin 家目录的 flag 文件 |
+| `03 三跳横向` | 进阶 | 暴露的办公终端 → 内网 Web → 数据库，逐级跳 |
+
+靶场里输入 `missions` 看全部，`mission <id>` 切换。
+
 ### 2. 防御值班（10 回合）
 
 夜班 SOC：6 条攻击链、有限的行动点与预算、告警误报、业务 SLA、剧情决策。
@@ -112,9 +120,11 @@ World（主机/服务/用户/文件/DB/防火墙/WAF/回合）
 
 ## 截图
 
-![红蓝靶场](design/realops/截图-红蓝靶场.png)
+![主菜单](design/realops/截图-HACKTI菜单.png)
 
-![实战终端](design/realops/截图-实战终端.png)
+![红蓝靶场](design/realops/截图-HACKTI靶场.png)
+
+![实战终端](design/realops/截图-HACKTI终端.png)
 
 ---
 
@@ -122,7 +132,7 @@ World（主机/服务/用户/文件/DB/防火墙/WAF/回合）
 
 ```powershell
 # Python
-py -3.10 -m pytest tests -q            # 228 passed
+py -3.10 -m pytest tests -q            # 231 passed
 py -3.10 main.py --selftest
 
 # 网页逻辑
@@ -131,7 +141,7 @@ node tests/logic.test.mjs              # 35/35
 node tests/zscript.test.mjs            # 20/20
 node tests/defense.test.mjs            # 19/19
 node tests/console.test.mjs            # 25/25
-node tests/range.test.mjs              # 21/21
+node tests/range.test.mjs              # 24/24
 
 # 浏览器（需要本机 Chrome/Edge）
 node tools/browser-terminal.mjs        # 37/37

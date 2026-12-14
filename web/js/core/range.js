@@ -54,9 +54,13 @@
   class RangeWorld {
     constructor(scenario) {
       this.scenario = scenario || {};
+      this.rangeId = String(this.scenario.id || 'range');
       this.name = String(this.scenario.name || '红蓝靶场');
+      this.code = String(this.scenario.code || '01');
+      this.difficulty = String(this.scenario.difficulty || '入门');
       this.briefing = String(this.scenario.briefing || '');
       this.maxTicks = Number(this.scenario.max_ticks || 10);
+      this.objective = Object.assign({}, this.scenario.objective || {});
       this.attacker = Object.assign({}, this.scenario.attacker || {});
       this.attackerIp = String(this.attacker.ip || '203.0.113.77');
       this.attackerUser = String(this.attacker.user || 'kali');
@@ -97,7 +101,7 @@
       this.shellDead = false;
       this.knownDbCreds = null;
       this.flagRead = false;
-      this.flagValue = '';
+      this.flagValue = String(this.objective.value || '');
       this.failed = 0;
       this.actions = 0;
       this.flows = [];
@@ -348,10 +352,14 @@
   class RangeEngine {
     constructor(world) {
       this.world = world;
+      this.missions = [];
+      this.missionId = world.rangeId;
       this.history = [];
       this.commandsRun = [];
       this.handlers = {
         help: this.cmdHelp,
+        missions: this.cmdMissions,
+        mission: this.cmdMission,
         status: this.cmdStatus,
         clear: this.cmdClear,
         exit: this.cmdExit,
@@ -388,8 +396,14 @@
       this.aliases = { '?': 'help', h: 'help', quit: 'exit', q: 'exit', ll: 'ls', dir: 'ls' };
     }
 
-    static load() {
-      return new RangeEngine(new RangeWorld(ZDD.data ? ZDD.data.range_lab : null));
+    static load(missionId) {
+      const payload = ZDD.data ? ZDD.data.range_missions : null;
+      const missions = (payload && Array.isArray(payload.missions)) ? payload.missions : [payload || {}];
+      const chosen = (missionId && missions.find((item) => String(item.id) === String(missionId))) || missions[0];
+      const engine = new RangeEngine(new RangeWorld(chosen));
+      engine.missions = missions;
+      engine.missionId = String(chosen.id || '');
+      return engine;
     }
 
     get prompt() {
@@ -452,6 +466,15 @@
       return this.world.persona === 'blue';
     }
 
+    sourceHost() {
+      return this.world.shellHost === 'ATK' ? 'ATK' : this.world.shellHost;
+    }
+
+    sourceIp() {
+      const host = this.world.hosts[this.sourceHost()];
+      return host ? host.ip : this.world.attackerIp;
+    }
+
     redOnly() {
       return this.isBlue() ? [line('蓝队视角不能替攻击者操作。输入 persona red 切回红队。', 'err')] : null;
     }
@@ -468,6 +491,7 @@
     cmdHelp() {
       return [
         line('红蓝靶场 · 命令', 'head'),
+        line('任务：missions 看全部；mission <id> 重开某个任务'),
         line('红队：nmap gobuster hydra ssh curl mysql cat ls ps netstat sudo'),
         line('蓝队：alerts sensors netflow http-log auth-log iptables waf edr patch'),
         line('通用：persona red|blue status trace debrief clear exit'),
@@ -475,6 +499,33 @@
         line('      hydra -l admin -P rockyou.txt ssh://203.0.113.10 → ssh admin@203.0.113.10', 'dim'),
         line('      curl -F "file=@shell.php" http://203.0.113.10/upload.php', 'dim'),
       ];
+    }
+
+    cmdMissions() {
+      if (!this.missions.length) return [line('没有可用任务。', 'warn')];
+      const out = [line('红蓝靶场 · 任务列表', 'head')];
+      for (const item of this.missions) {
+        const mark = String(item.id) === this.missionId ? '▶' : ' ';
+        out.push(line(` ${mark} ${item.code || '—'}  ${item.name || '?'}  [${item.difficulty || ''}]  id=${item.id || ''}`,
+          String(item.id) === this.missionId ? 'ok' : 'out'));
+        const brief = String(item.briefing || '').split('\n')[0];
+        out.push(line(`      ${brief}`, 'dim'));
+      }
+      out.push(line('切换：mission <id>，例如 mission weak-ssh', 'hint'));
+      return out;
+    }
+
+    cmdMission(args) {
+      if (!args.length) return this.cmdMissions();
+      const target = String(args[0]);
+      const chosen = this.missions.find((item) => String(item.id) === target);
+      if (!chosen) return [line(`没有这个任务：${target}（输入 missions 查看）`, 'err')];
+      this.world = new RangeWorld(chosen);
+      this.missionId = target;
+      const out = [line(`已载入任务 ${chosen.code || ''} · ${chosen.name || ''}（${chosen.difficulty || ''}）`, 'ok')];
+      for (const row of String(chosen.briefing || '').split('\n')) out.push(line(row, row ? 'dim' : 'out'));
+      out.push(line('先 nmap -sV <目标>；输入 missions 可切换任务。', 'hint'));
+      return out;
     }
 
     cmdStatus() {
@@ -491,7 +542,15 @@
 
     cmdClear() { return [line('', 'clear')]; }
 
-    cmdExit() { return [line('', 'exit')]; }
+    cmdExit() {
+      if (this.world.shellHost !== 'ATK') {
+        this.world.shellHost = 'ATK';
+        this.world.shellUser = this.world.attackerUser;
+        this.world.cwd = String(this.world.attacker.cwd || '/home/kali');
+        return [line('已退出目标 shell，回到攻击机。', 'ok')];
+      }
+      return [line('', 'exit')];
+    }
 
     cmdPersona(args) {
       if (!args.length || !['red', 'blue'].includes(args[0])) return [line('用法：persona red|blue', 'hint')];
@@ -571,7 +630,7 @@
       ];
       if (w.flagValue) out.push(line(`flag：${w.flagValue}`, 'ok'));
       out.push(line('攻击链（ATT&CK）：', 'head'));
-      const chain = [
+      const chain = w.scenario.kill_chain || [
         ['侦察', 'T1595 主动扫描', 'nmap / gobuster'],
         ['初始访问', 'T1190 利用公开应用', '上传点 / webshell'],
         ['执行', 'T1059 命令执行', 'curl cmd=…'],
@@ -588,12 +647,9 @@
         }
       }
       out.push(line('如果重来，哪一步能被拦住：', 'head'));
-      out.push(line('  · 封 203.0.113.77：nmap 直接 filtered，后面全部做不了（最粗暴、也最容易误封）。', 'dim'));
-      out.push(line('  · WAF 拦 /upload.php：上传返回 403，webshell 根本落不了地。', 'dim'));
-      out.push(line('  · 上传点做扩展名白名单：即使文件落地，也不能当 PHP 执行。', 'dim'));
-      out.push(line('  · SSH 禁密码登录 / 换强口令：hydra 拿不到凭据。', 'dim'));
-      out.push(line('  · DB 最小权限 + 只允许 WEB 访问：拿到配置也查不了 secrets。', 'dim'));
-      out.push(line('  · EDR 杀掉 php-fpm 子进程：能中断当前 shell，但攻击者可能重传。', 'dim'));
+      for (const lesson of (w.scenario.lessons || [])) {
+        out.push(line(`  · ${lesson}`, 'dim'));
+      }
       return out;
     }
 
@@ -614,7 +670,7 @@
         return [line(`Failed to resolve "${targets[0]}".`, 'err')];
       }
       const w = this.world;
-      if (w.firewallBlocks(w.attackerIp)) {
+      if (w.firewallBlocks(this.sourceIp())) {
         this.tick();
         return [
           line('Starting Nmap 7.94 ( https://nmap.org )', 'dim'),
@@ -623,7 +679,7 @@
           line('（防火墙把来自 203.0.113.77 的包丢了）', 'hint'),
         ];
       }
-      if (!w.canReach('ATK', host.hostId)) {
+      if (!w.canReach(this.sourceHost(), host.hostId)) {
         w.fail();
         this.tick();
         return [line('Starting Nmap 7.94 ( https://nmap.org )', 'dim'), line(`Note: Host seems down. (${host.ip} 不在可达网段)`, 'warn')];
@@ -642,7 +698,7 @@
       } else {
         ports = [21, 22, 80, 443, 3306, 8080];
       }
-      for (const port of ports) w.addFlow('ATK', host.hostId, port);
+      for (const port of ports) w.addFlow(this.sourceHost(), host.hostId, port);
       this.tick();
       const out = [
         line(`Starting Nmap 7.94 ( https://nmap.org ) at ${w.clock}`, 'dim'),
@@ -677,7 +733,7 @@
         return [line('Error: unable to connect to the target.', 'err')];
       }
       const w = this.world;
-      if (w.firewallBlocks(w.attackerIp)) {
+      if (w.firewallBlocks(this.sourceIp())) {
         this.tick();
         return [line('Error: dial tcp: i/o timeout（防火墙）', 'err')];
       }
@@ -691,7 +747,7 @@
         '/backup.zip': [404, 0],
       };
       for (const [path, pair] of Object.entries(paths)) {
-        w.addHttp('ATK', host.hostId, 'GET', path, pair[0], { body: '' });
+        w.addHttp(this.sourceHost(), host.hostId, 'GET', path, pair[0], { body: '' });
       }
       this.tick();
       const out = [
@@ -731,24 +787,24 @@
         return [line('Hydra: target does not have SSH open.', 'err')];
       }
       const w = this.world;
-      if (w.firewallBlocks(w.attackerIp)) {
+      if (w.firewallBlocks(this.sourceIp())) {
         this.tick();
         return [line('Hydra: connect timeout（防火墙）', 'err')];
       }
-      if (!w.canReach('ATK', host.hostId)) {
+      if (!w.canReach(this.sourceHost(), host.hostId)) {
         this.tick();
         return [line('Hydra: connect: No route to host', 'err')];
       }
       const account = user || 'admin';
       for (const password of ['123456', 'Password1', 'admin123']) {
-        w.addAuth(host.hostId, account, w.attackerIp, false);
+        w.addAuth(host.hostId, account, this.sourceIp(), false);
       }
       const real = (host.users[account] || {}).password;
       if (!real) {
         this.tick(2);
         return [line('Hydra: 0 valid passwords found', 'warn')];
       }
-      w.addAuth(host.hostId, account, w.attackerIp, true);
+      w.addAuth(host.hostId, account, this.sourceIp(), true);
       w.addCred(host.hostId, account);
       this.tick(2);
       return [
@@ -778,21 +834,21 @@
         return [line('ssh: connect to host: Connection refused', 'err')];
       }
       const w = this.world;
-      if (w.firewallBlocks(w.attackerIp)) {
+      if (w.firewallBlocks(this.sourceIp())) {
         this.tick();
         return [line('ssh: connect to host: Connection timed out', 'err')];
       }
-      if (!w.canReach('ATK', host.hostId)) {
+      if (!w.canReach(this.sourceHost(), host.hostId)) {
         this.tick();
         return [line('ssh: connect to host: No route to host', 'err')];
       }
       const account = user || (host.users.admin ? 'admin' : Object.keys(host.users)[0] || 'root');
       if (!w.hasCred(host.hostId, account)) {
-        w.addAuth(host.hostId, account, w.attackerIp, false);
+        w.addAuth(host.hostId, account, this.sourceIp(), false);
         this.tick();
         return [line(`${account}@${host.ip}: Permission denied (publickey,password).`, 'err')];
       }
-      w.addAuth(host.hostId, account, w.attackerIp, true);
+      w.addAuth(host.hostId, account, this.sourceIp(), true);
       w.shellHost = host.hostId;
       w.shellUser = account;
       w.cwd = account === 'www-data' ? '/var/www/html' : `/home/${account}`;
@@ -819,11 +875,11 @@
         return [line('curl: (7) Failed to connect', 'err')];
       }
       const w = this.world;
-      if (w.firewallBlocks(w.attackerIp)) {
+      if (w.firewallBlocks(this.sourceIp())) {
         this.tick();
         return [line('curl: (28) Failed to connect to host: Connection timed out', 'err')];
       }
-      if (!w.canReach('ATK', host.hostId)) {
+      if (!w.canReach(this.sourceHost(), host.hostId)) {
         this.tick();
         return [line('curl: (7) Failed to connect to host: No route to host', 'err')];
       }
@@ -831,7 +887,7 @@
       const upload = args.includes('-F') || args.some((item) => item.startsWith('file=@'));
       if (upload && path.startsWith('/upload.php')) {
         if (w.wafBlocks(path) || w.patchedUpload) {
-          w.addHttp('ATK', host.hostId, 'POST', path, 403, { body: '403 Forbidden' });
+          w.addHttp(this.sourceHost(), host.hostId, 'POST', path, 403, { body: '403 Forbidden' });
           this.tick();
           return [
             line('<html><head><title>403 Forbidden</title></head><body>', 'dim'),
@@ -841,7 +897,7 @@
         }
         w.shellUploaded = true;
         w.shellDead = false;
-        w.addHttp('ATK', host.hostId, 'POST', path, 200, { body: 'uploaded' });
+        w.addHttp(this.sourceHost(), host.hostId, 'POST', path, 200, { body: 'uploaded' });
         w.addFile(host.hostId, '/var/www/html/uploads/shell.php', 'created', { owner: 'www-data', size: 91 });
         this.tick();
         return [
@@ -852,18 +908,18 @@
       }
       if (path.startsWith('/uploads/shell.php')) {
         if (!w.shellUploaded || w.shellDead) {
-          w.addHttp('ATK', host.hostId, 'GET', path, 404, { body: '404' });
+          w.addHttp(this.sourceHost(), host.hostId, 'GET', path, 404, { body: '404' });
           this.tick();
           return [line('<html><title>404 Not Found</title></html>', 'warn'), line('（webshell 不存在或已被 EDR 杀掉）', 'hint')];
         }
         const command = parsed.searchParams.get('cmd') || 'id';
-        w.addHttp('ATK', host.hostId, 'GET', path, 200, { body: command });
+        w.addHttp(this.sourceHost(), host.hostId, 'GET', path, 200, { body: command });
         w.addProcess(host.hostId, 'www-data', 'sh', `sh -c ${command}`, { parent: 'php-fpm', parentPid: 812 });
         const result = this.webExec(host, command);
         this.tick();
         return [line(`$ ${command}`, 'cmd'), line(result || '(无输出)')];
       }
-      w.addHttp('ATK', host.hostId, 'GET', path, 200, { body: 'Night Shift Shop' });
+      w.addHttp(this.sourceHost(), host.hostId, 'GET', path, 200, { body: 'Night Shift Shop' });
       this.tick();
       return [line('HTTP/1.1 200 OK'), line('Night Shift Shop')];
     }
@@ -918,18 +974,22 @@
         return [line('ERROR 2003 (HY000): No route to host', 'err')];
       }
       const creds = w.knownDbCreds || (user && password ? [user, password] : null);
-      if (!creds || creds[0] !== 'dbadmin' || creds[1] !== 'S3cretDb!') {
+      const account = creds ? host.users[creds[0]] : null;
+      if (!creds || !account || String(account.password || '') !== String(creds[1])) {
         w.fail();
         this.tick();
         return [line("ERROR 1045 (28000): Access denied for user 'dbadmin'@'10.0.1.20' (using password: YES)", 'err')];
       }
       w.addDb(host.hostId, creds[0], query || 'select 1', 1);
       this.tick();
-      if (String(query).toLowerCase().includes('secrets')) {
-        const rows = ((host.databases.prod || {}).secrets) || [];
+      const objective = w.objective || {};
+      const table = String(objective.table || 'secrets');
+      if (objective.type === 'db' && String(query).toLowerCase().includes(table.toLowerCase())) {
+        const database = String(objective.database || 'prod');
+        const rows = ((host.databases[database] || {})[table]) || [];
         if (rows.length) {
           w.flagRead = true;
-          w.flagValue = String(rows[0].flag || '');
+          w.flagValue = String(objective.value || rows[0].flag || '');
         }
         const out = [
           line('+----+-------------+---------------------------+', 'dim'),
@@ -957,6 +1017,16 @@
       if (!host || host.files[path] === undefined) return [line(`cat: ${path}: No such file or directory`, 'err')];
       const content = String(host.files[path]);
       const out = content.split('\n').map((row) => line(row));
+      const objective = w.objective || {};
+      if (
+        objective.type === 'file'
+        && String(objective.host || '') === host.hostId
+        && String(objective.path || '') === path
+      ) {
+        w.flagRead = true;
+        w.flagValue = String(objective.value || '');
+        out.push(line('flag 已拿到。输入 debrief 看整条链。', 'ok'));
+      }
       if (content.includes('db_pass')) {
         w.knownDbCreds = ['dbadmin', 'S3cretDb!'];
         out.push(line('（配置文件里有数据库账号：dbadmin / S3cretDb!）', 'warn'));

@@ -36,6 +36,15 @@ class RangeBase(unittest.TestCase):
 
 
 class WorldTest(RangeBase):
+    def test_missions_and_switching(self) -> None:
+        output = self.run_cmd("missions")
+        self.assertIn("上传点", output)
+        self.assertIn("弱口令", output)
+        self.assertIn("三跳横向", output)
+        switched = self.engine.run("mission weak-ssh")
+        self.assertTrue(any("弱口令" in line.text for line in switched))
+        self.assertEqual(self.engine.world.range_id, "weak-ssh")
+
     def test_scenario_has_two_hosts(self) -> None:
         self.assertEqual(len(self.world.hosts), 2)
         self.assertIn("WEB-01", self.world.hosts)
@@ -56,6 +65,29 @@ class WorldTest(RangeBase):
 
 
 class RedChainTest(RangeBase):
+    def test_weak_ssh_mission_reads_file_flag(self) -> None:
+        engine = RangeEngine.load("weak-ssh")
+        engine.run("nmap -sV 203.0.113.10")
+        engine.run("hydra -l admin -P rockyou.txt ssh://203.0.113.10")
+        engine.run("ssh admin@203.0.113.10")
+        output = text(engine.run("cat /home/admin/flag.txt"))
+        self.assertIn("FLAG{weak-ssh", output)
+        self.assertTrue(engine.world.flag_read)
+
+    def test_pivot_mission_requires_three_hosts(self) -> None:
+        engine = RangeEngine.load("pivot")
+        engine.run("nmap -sV 192.0.2.101")
+        engine.run("hydra -l wang -P rockyou.txt ssh://192.0.2.101")
+        engine.run("ssh wang@192.0.2.101")
+        blocked = text(engine.run('mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"'))
+        self.assertIn("No route", blocked)
+        engine.run("nmap -sV 10.0.1.20")
+        engine.run("hydra -l admin -P rockyou.txt ssh://10.0.1.20")
+        engine.run("ssh admin@10.0.1.20")
+        engine.run("cat /var/www/html/config.php")
+        output = text(engine.run('mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"'))
+        self.assertIn("FLAG{pivot", output)
+
     def test_nmap_finds_ssh_and_http(self) -> None:
         output = self.run_cmd("nmap -sV 203.0.113.10")
         self.assertIn("22", output)

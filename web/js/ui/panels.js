@@ -175,7 +175,7 @@
         {
           // 生活线：一格装三行（体 / 心 / 家），否则顶栏会溢出
           cls: 'life',
-          label: '值班员状态',
+        label: '操作员状态',
           title: '体力影响每回合行动点；心情影响调查判断力；家庭影响结局评价。',
           html: this.lifeCellHtml(player),
           values: [player.energy, player.mood, player.family],
@@ -219,7 +219,7 @@
     }
 
     /**
-     * 顶栏「值班员状态」：一行一个数值（体 / 心 / 家），细条 + 数字。
+       * 顶栏「操作员状态」：一行一个数值（体 / 心 / 家），细条 + 数字。
      * 低于阈值（体力 <30、心情 <40、家庭 ≤25）转红——不用颜色单独承载信息，
      * 数字与进度条同时在场，色盲用户也读得出来。
      */
@@ -266,8 +266,8 @@
         `;
       }).join('');
       return `
-        <div class="metric-label">值班员状态</div>
-        <div class="life-rows" role="list" aria-label="值班员状态：体力、心情、家庭">${html}</div>
+          <div class="metric-label">操作员状态</div>
+          <div class="life-rows" role="list" aria-label="操作员状态：体力、心情、家庭">${html}</div>
       `;
     }
 
@@ -372,7 +372,7 @@
       const views = game.services.views(game.devices);
       const outages = views.filter((view) => view.interrupted);
 
-      this.refs.deviceTitle.textContent = device ? `设备详情 · ${device.name}` : '值班简报';
+        this.refs.deviceTitle.textContent = device ? `设备详情 · ${device.name}` : '任务简报';
       this.refs.deviceMeta.textContent = outages.length
         ? `业务中断 ${outages.length} 项 · 点空白返回总览`
         : '业务正常 · 点空白返回总览';
@@ -402,7 +402,7 @@
         }).join('');
         this.lastServiceStates = states;
         this.refs.devicePanel.innerHTML = `
-          <p class="briefing-goal">夜班目标：在 08:00 前阻止全部攻击链，并尽量保持业务在线。</p>
+            <p class="briefing-goal">本局目标：在 08:00 前阻止全部攻击链，并尽量保持业务在线。</p>
           <p class="briefing-meta">威胁 ${game.threatLevel}/5 · 活跃 ${active} · 收入 ¥${game.services.income(game.devices)}/${ZDD.consts.TURN_INCOME}</p>
           <div class="services-grid">${services}</div>
           <p class="panel-hint">服务中断会减少收入并触发 SLA 违约；点击节点可查看设备与处置选项。</p>

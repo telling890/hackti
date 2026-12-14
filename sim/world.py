@@ -52,9 +52,12 @@ class World:
     def __init__(self, scenario: dict[str, Any]) -> None:
         self.scenario = scenario
         self.range_id = str(scenario.get("id", "range"))
+        self.code = str(scenario.get("code", "01"))
         self.name = str(scenario.get("name", "红蓝靶场"))
+        self.difficulty = str(scenario.get("difficulty", "入门"))
         self.briefing = str(scenario.get("briefing", ""))
         self.max_ticks = int(scenario.get("max_ticks", 10))
+        self.objective = dict(scenario.get("objective", {}))
         self.attacker = dict(scenario.get("attacker", {}))
         self.attacker_ip = str(self.attacker.get("ip", "203.0.113.77"))
         self.attacker_user = str(self.attacker.get("user", "kali"))
@@ -96,7 +99,7 @@ class World:
         self.shell_dead = False
         self.known_db_creds: tuple[str, str] | None = None
         self.flag_read = False
-        self.flag_value = ""
+        self.flag_value = str(self.objective.get("value", ""))
         self.failed = 0
         self.actions = 0
 
@@ -276,13 +279,19 @@ class World:
     # ------------------------------------------------------------------
     def refresh_alerts(self) -> None:
         tick_flows = [item for item in self.flows if item["tick"] == self.tick]
-        scan_ports = {
-            item["dst_port"]
-            for item in tick_flows
-            if item["src_host"] == "ATK" and item["dst_host"] != "ATK"
-        }
-        if len(scan_ports) >= 5:
-            self._raise("scan", f"来源 {self.attacker_ip} 在短时间内探测了 {len(scan_ports)} 个端口")
+        by_source: dict[str, set[int]] = {}
+        for item in tick_flows:
+            if item["dst_host"] == "ATK":
+                continue
+            by_source.setdefault(str(item["src_host"]), set()).add(int(item["dst_port"]))
+        for source, ports in by_source.items():
+            if len(ports) >= 5:
+                source_ip = next(
+                    (item["src_ip"] for item in tick_flows if item["src_host"] == source),
+                    source,
+                )
+                self._raise("scan", f"来源 {source_ip} 在短时间内探测了 {len(ports)} 个端口")
+                break
 
         failures = [
             item for item in self.auth if item["tick"] == self.tick and not item["success"]
@@ -425,14 +434,29 @@ class World:
         }
 
 
-def load_scenario(path: Path | str | None = None) -> dict[str, Any]:
+def load_missions(path: Path | str | None = None) -> list[dict[str, Any]]:
     target = Path(path) if path else settings.RANGE_FILE
     with open(target, "r", encoding="utf-8") as handle:
         data = json.load(handle)
     if not isinstance(data, dict):
-        raise settings.DataError("range_lab.json 的根节点必须是对象")
-    return data
+        raise settings.DataError("range_missions.json 的根节点必须是对象")
+    if isinstance(data.get("missions"), list):
+        missions = [item for item in data["missions"] if isinstance(item, dict)]
+    else:
+        missions = [data]
+    if not missions:
+        raise settings.DataError("range_missions.json 里没有任务")
+    return missions
 
 
-def build_world(path: Path | str | None = None) -> World:
-    return World(load_scenario(path))
+def load_scenario(path: Path | str | None = None, mission_id: str | None = None) -> dict[str, Any]:
+    missions = load_missions(path)
+    if mission_id:
+        for item in missions:
+            if str(item.get("id", "")) == str(mission_id):
+                return item
+    return missions[0]
+
+
+def build_world(path: Path | str | None = None, mission_id: str | None = None) -> World:
+    return World(load_scenario(path, mission_id))

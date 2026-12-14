@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "missions": [
+    {
+      "id": "upload",
+      "code": "01",
+      "name": "上传点",
+      "difficulty": "入门",
+      "briefing": "目标：从 Web 上传点打进去，拿到数据库里的 flag。\n先 nmap 看入口，再 gobuster 找路径；弱口令和上传点都可能是门。\n输入 missions 看全部任务；mission upload 重开本任务。",
+      "max_ticks": 10,
+      "objective": {
+        "type": "db",
+        "host": "DB-01",
+        "table": "secrets",
+        "value": "FLAG{upload-to-db-2f7c}"
+      },
+      "kill_chain": [
+        ["侦察", "T1595 主动扫描", "nmap / gobuster"],
+        ["初始访问", "T1190 利用公开应用", "上传点 / webshell"],
+        ["执行", "T1059 命令执行", "curl cmd=…"],
+        ["凭据访问", "T1552 配置文件中的凭据", "cat config.php"],
+        ["收集", "T1005 从数据库收集", "mysql -e 'select …'"]
+      ],
+      "lessons": [
+        "封 203.0.113.77：nmap 直接 filtered，后面全部做不了（最粗暴、也最容易误封）。",
+        "WAF 拦 /upload.php：上传返回 403，webshell 根本落不了地。",
+        "上传点做扩展名白名单：即使文件落地，也不能当 PHP 执行。",
+        "SSH 禁密码登录 / 换强口令：hydra 拿不到凭据。",
+        "DB 最小权限 + 只允许 WEB 访问：拿到配置也查不了 secrets。",
+        "EDR 杀掉 php-fpm 子进程：能中断当前 shell，但攻击者可能重传。"
+      ],
+      "attacker": {"host_id": "ATK", "ip": "203.0.113.77", "user": "kali", "cwd": "/home/kali"},
+      "hosts": [
+        {
+          "id": "WEB-01",
+          "name": "Web 服务器",
+          "ip": "203.0.113.10",
+          "role": "对外 Web",
+          "os": "Ubuntu 20.04",
+          "exposed": true,
+          "reachable_from": [],
+          "services": {
+            "22": {"name": "ssh", "version": "OpenSSH 8.2p1"},
+            "80": {"name": "http", "version": "nginx 1.18.0"}
+          },
+          "users": {"admin": {"password": "Summer2026!", "sudo": true}},
+          "files": {
+            "/var/www/html/index.php": "<?php echo 'Night Shift Shop'; ?>",
+            "/var/www/html/upload.php": "<?php\n// 没有做文件类型校验，也没有做扩展名白名单\n$name = basename($_FILES['file']['name']);\nmove_uploaded_file($_FILES['file']['tmp_name'], __DIR__ . '/uploads/' . $name);\necho 'uploaded';\n",
+            "/var/www/html/config.php": "<?php\n$db_host = '10.0.1.30';\n$db_user = 'dbadmin';\n$db_pass = 'S3cretDb!';\n$db_name = 'prod';\n",
+            "/var/www/html/uploads/.keep": ""
+          }
+        },
+        {
+          "id": "DB-01",
+          "name": "数据库服务器",
+          "ip": "10.0.1.30",
+          "role": "内网数据库",
+          "os": "Debian 11",
+          "exposed": false,
+          "reachable_from": ["WEB-01"],
+          "services": {"3306": {"name": "mysql", "version": "MySQL 8.0.32"}},
+          "users": {"dbadmin": {"password": "S3cretDb!", "sudo": false}},
+          "files": {},
+          "databases": {"prod": {"secrets": [{"id": 1, "name": "night-shift", "flag": "FLAG{upload-to-db-2f7c}"}]}}
+        }
+      ],
+      "detections": [
+        {"id": "scan", "title": "端口扫描", "severity": "中危", "sensor": "netflow", "detail": "同一来源在短时间内探测了多个端口"},
+        {"id": "brute", "title": "SSH 暴力破解", "severity": "高危", "sensor": "auth", "detail": "同一来源连续多次登录失败"},
+        {"id": "upload", "title": "可疑文件上传", "severity": "高危", "sensor": "http", "detail": "POST /upload.php 返回 200，uploads 目录新增文件"},
+        {"id": "webshell", "title": "Web 进程执行系统命令", "severity": "极危", "sensor": "edr", "detail": "php-fpm 派生出 sh -c，典型的 webshell 行为"},
+        {"id": "db", "title": "数据库异常查询", "severity": "高危", "sensor": "db", "detail": "Web 服务器查询了 secrets 表"}
+      ]
+    },
+    {
+      "id": "weak-ssh",
+      "code": "02",
+      "name": "弱口令",
+      "difficulty": "入门",
+      "briefing": "目标：不碰 Web，只靠 SSH 弱口令登进去，拿到 admin 家目录里的 flag。\n先 nmap 确认 22 端口，再 hydra 试弱口令；登进去后 cat 文件。\n输入 missions 看全部任务；mission weak-ssh 重开本任务。",
+      "max_ticks": 8,
+      "objective": {
+        "type": "file",
+        "host": "WEB-01",
+        "path": "/home/admin/flag.txt",
+        "value": "FLAG{weak-ssh-9d21}"
+      },
+      "kill_chain": [
+        ["侦察", "T1595 主动扫描", "nmap"],
+        ["凭据攻击", "T1110 暴力破解", "hydra"],
+        ["初始访问", "T1078 有效账户", "ssh"],
+        ["收集", "T1005 本地文件", "cat flag.txt"]
+      ],
+      "lessons": [
+        "SSH 禁密码登录 / 只用密钥：hydra 无从下手。",
+        "强口令 + fail2ban：连续失败直接封来源。",
+        "把 flag 文件从管理员家目录移走，并收紧权限。",
+        "对外只暴露必要端口：这台机器只需要 SSH，就别开别的。"
+      ],
+      "attacker": {"host_id": "ATK", "ip": "203.0.113.77", "user": "kali", "cwd": "/home/kali"},
+      "hosts": [
+        {
+          "id": "WEB-01",
+          "name": "跳板机",
+          "ip": "203.0.113.10",
+          "role": "对外 SSH",
+          "os": "Ubuntu 20.04",
+          "exposed": true,
+          "reachable_from": [],
+          "services": {"22": {"name": "ssh", "version": "OpenSSH 8.2p1"}},
+          "users": {"admin": {"password": "Summer2026!", "sudo": true}},
+          "files": {
+            "/home/admin/flag.txt": "FLAG{weak-ssh-9d21}\n",
+            "/home/admin/notes.txt": "运维备注：上线前记得改掉默认口令。\n",
+            "/etc/passwd": "root:x:0:0:root:/root:/bin/bash\nadmin:x:1000:1000:admin:/home/admin:/bin/bash\n"
+          }
+        }
+      ],
+      "detections": [
+        {"id": "scan", "title": "端口扫描", "severity": "中危", "sensor": "netflow", "detail": "同一来源在短时间内探测了多个端口"},
+        {"id": "brute", "title": "SSH 暴力破解", "severity": "高危", "sensor": "auth", "detail": "同一来源连续多次登录失败"}
+      ]
+    },
+    {
+      "id": "pivot",
+      "code": "03",
+      "name": "三跳横向",
+      "difficulty": "进阶",
+      "briefing": "目标：从一台暴露的办公终端出发，横向到 Web，再进数据库。\nPC-01 只暴露 SSH；WEB-01 和 DB-01 都不在公网。先拿 PC，再把 PC 当跳板。\n提示：nmap / hydra / ssh 可以在当前 shell 所在主机上继续用；exit 回到攻击机。",
+      "max_ticks": 12,
+      "objective": {
+        "type": "db",
+        "host": "DB-01",
+        "table": "secrets",
+        "value": "FLAG{pivot-3hops-6a4e}"
+      },
+      "kill_chain": [
+        ["侦察", "T1595 主动扫描", "nmap"],
+        ["凭据攻击", "T1110 暴力破解", "hydra"],
+        ["横向移动", "T1021.004 SSH", "PC-01 → WEB-01"],
+        ["凭据访问", "T1552 配置文件中的凭据", "cat config.php"],
+        ["收集", "T1005 从数据库收集", "mysql -e 'select …'"]
+      ],
+      "lessons": [
+        "办公终端不该对公网暴露 SSH：先关掉 22 的入站。",
+        "内网分段：即使 PC 失守，也不该能直接访问 WEB 和 DB。",
+        "WEB → DB 最小权限：只给需要的库表，不给 secrets。",
+        "SSH 全面禁密码登录：两次弱口令都不该成立。"
+      ],
+      "attacker": {"host_id": "ATK", "ip": "203.0.113.77", "user": "kali", "cwd": "/home/kali"},
+      "hosts": [
+        {
+          "id": "PC-01",
+          "name": "办公终端",
+          "ip": "192.0.2.101",
+          "role": "暴露的办公终端",
+          "os": "Windows 10",
+          "exposed": true,
+          "reachable_from": [],
+          "services": {"22": {"name": "ssh", "version": "OpenSSH for Windows 8.1"}},
+          "users": {"wang": {"password": "Wang2026!", "sudo": true}},
+          "files": {"/home/wang/notes.txt": "内网 Web：10.0.1.20，运维账号 admin。\n"}
+        },
+        {
+          "id": "WEB-01",
+          "name": "内网 Web",
+          "ip": "10.0.1.20",
+          "role": "内网 Web",
+          "os": "Ubuntu 20.04",
+          "exposed": false,
+          "reachable_from": ["PC-01"],
+          "services": {
+            "22": {"name": "ssh", "version": "OpenSSH 8.2p1"},
+            "80": {"name": "http", "version": "nginx 1.18.0"}
+          },
+          "users": {"admin": {"password": "Summer2026!", "sudo": true}},
+          "files": {
+            "/var/www/html/index.php": "<?php echo 'Internal Shop'; ?>",
+            "/var/www/html/config.php": "<?php\n$db_host = '10.0.1.30';\n$db_user = 'dbadmin';\n$db_pass = 'S3cretDb!';\n$db_name = 'prod';\n"
+          }
+        },
+        {
+          "id": "DB-01",
+          "name": "数据库",
+          "ip": "10.0.1.30",
+          "role": "核心数据库",
+          "os": "Debian 11",
+          "exposed": false,
+          "reachable_from": ["WEB-01"],
+          "services": {"3306": {"name": "mysql", "version": "MySQL 8.0.32"}},
+          "users": {"dbadmin": {"password": "S3cretDb!", "sudo": false}},
+          "files": {},
+          "databases": {"prod": {"secrets": [{"id": 1, "name": "pivot", "flag": "FLAG{pivot-3hops-6a4e}"}]}}
+        }
+      ],
+      "detections": [
+        {"id": "scan", "title": "端口扫描", "severity": "中危", "sensor": "netflow", "detail": "同一来源在短时间内探测了多个端口"},
+        {"id": "brute", "title": "SSH 暴力破解", "severity": "高危", "sensor": "auth", "detail": "同一来源连续多次登录失败"},
+        {"id": "db", "title": "数据库异常查询", "severity": "高危", "sensor": "db", "detail": "内网主机查询了 secrets 表"}
+      ]
+    }
+  ]
+}

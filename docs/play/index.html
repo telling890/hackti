@@ -8,6 +8,7 @@
   <title>HACKTI · 网络攻防实验室（网页版）</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23091018'/%3E%3Cpath d='M32 10 52 19v14c0 12-8.6 18.7-20 21-11.4-2.3-20-9-20-21V19z' fill='none' stroke='%2300e0ff' stroke-width='3'/%3E%3Cpath d='M23 32l6 6 12-13' fill='none' stroke='%2340d082' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/lab.css" />
 
   <!-- 可安装到手机主屏：横屏全屏，离线也能进游戏 -->
   <link rel="manifest" href="manifest.webmanifest" />
@@ -30,45 +31,64 @@
     <!-- ============================ 主菜单 ============================ -->
     <section id="menu-screen" class="screen screen-menu" aria-label="主菜单">
       <div class="menu-inner">
-        <p class="menu-kicker">红蓝靶场 · 防御值班 · 单人回合制</p>
-        <h1 class="menu-title">HACKTI</h1>
-        <p class="menu-subtitle">网络攻防实验室<span class="dot">·</span>网页版</p>
-        <p class="menu-en">HACKTI · CYBER RANGE LAB</p>
-
-        <div class="menu-copy">
-          <p>先当<strong>红队</strong>：nmap、弱口令、上传、查库，一步步打进虚构的内网。</p>
-          <p>再切<strong>蓝队</strong>：用同一套传感器看自己留下的证据，用 iptables / WAF / EDR 拦住自己。</p>
-          <p class="menu-safe">所有数据均为虚构，本游戏不连接任何真实网络。</p>
+        <div class="lab-hero">
+          <p class="menu-kicker">RED TEAM / BLUE TEAM · LOCAL SIMULATION</p>
+          <h1 class="menu-title">HACKTI<span class="lab-cursor">_</span></h1>
+          <p class="menu-subtitle">网络攻防实验室</p>
+          <p class="menu-en">HACKTI · CYBER RANGE LAB</p>
+          <div class="menu-copy">
+            <p><strong>01 RED</strong>　nmap、弱口令、上传、查库：命令会改变一个本地世界。</p>
+            <p><strong>02 BLUE</strong>　同一套传感器：看自己留下的证据，用 iptables / WAF / EDR 拦住自己。</p>
+            <p class="menu-safe">所有目标、账号、漏洞均为虚构；不连接任何真实网络。</p>
+          </div>
+          <div class="lab-status">
+            <span><i class="dot red"></i>ATTACK PATH READY</span>
+            <span><i class="dot green"></i>DEFENSE SENSORS ONLINE</span>
+          </div>
         </div>
 
-        <div class="menu-difficulty" id="menu-difficulty" role="group" aria-label="选择难度">
-          <span class="menu-difficulty-label">难度</span>
-          <button class="diff-btn" type="button" data-difficulty="novice">新手</button>
-          <button class="diff-btn" type="button" data-difficulty="standard">标准</button>
-          <button class="diff-btn" type="button" data-difficulty="expert">专家</button>
-          <p class="menu-difficulty-desc" id="menu-difficulty-desc">标准模式：证据、风险与处置方向，保留少量不完整信息。</p>
-        </div>
+        <div class="lab-panel">
+          <p class="lab-label">SELECT MODE / 选择模式</p>
+          <div class="lab-modes">
+            <button class="lab-mode red" type="button" id="menu-range">
+              <span class="lab-mode-code">01 / RED TEAM</span>
+              <strong>进入红蓝靶场</strong>
+              <small>nmap → hydra → 上传 → 查库</small>
+            </button>
+            <button class="lab-mode blue" type="button" id="menu-start">
+              <span class="lab-mode-code">02 / BLUE TEAM</span>
+              <strong>防御值班</strong>
+              <small>10 回合 · 传感器 · 控制点</small>
+            </button>
+          </div>
 
-        <div class="menu-actions">
-          <button class="btn primary lg" id="menu-range">进入红蓝靶场</button>
-          <button class="btn lg" id="menu-start">防御值班（10 回合）</button>
-          <button class="btn lg" id="menu-continue" disabled title="还没有存档">继续上次值班</button>
-          <button class="btn lg" id="menu-tutorial">新手教程</button>
-          <button class="btn ghost" id="menu-history">历史排行榜</button>
-          <button class="btn ghost" id="menu-seed">更换随机种子</button>
-          <button class="btn ghost" id="menu-help">值班手册</button>
-        </div>
+          <div class="menu-difficulty" id="menu-difficulty" role="group" aria-label="选择难度">
+            <span class="menu-difficulty-label">难度</span>
+            <button class="diff-btn" type="button" data-difficulty="novice">新手</button>
+            <button class="diff-btn" type="button" data-difficulty="standard">标准</button>
+            <button class="diff-btn" type="button" data-difficulty="expert">专家</button>
+            <p class="menu-difficulty-desc" id="menu-difficulty-desc">标准模式：证据、风险与处置方向，保留少量不完整信息。</p>
+          </div>
 
-        <p class="menu-meta">
-          <span id="menu-seed-text">随机种子 2024</span>
-          <span>同一随机种子 + 同一难度可复现同一局</span>
-        </p>
-        <button class="menu-audio" id="menu-mute" type="button" aria-pressed="false" title="音效开关（M）">音效：开（M）</button>
-        <nav class="menu-links" aria-label="项目链接">
-          <a href="https://github.com/telling890/hackti" target="_blank" rel="noreferrer">GitHub 源码</a>
-          <a href="README.md" target="_blank" rel="noreferrer">网页版说明</a>
-        </nav>
-        <p class="menu-foot">HACKTI · 课程演示项目 · 不使用真实恶意代码 · IP 均为文档保留地址 · 本作不收集任何个人信息 <span id="version">v1.0.0-web</span></p>
+          <div class="lab-secondary">
+            <button class="btn" id="menu-continue" disabled title="还没有存档">继续上次值班</button>
+            <button class="btn" id="menu-tutorial">新手教程</button>
+            <button class="btn ghost" id="menu-history">历史排行榜</button>
+            <button class="btn ghost" id="menu-seed">更换随机种子</button>
+            <button class="btn ghost" id="menu-help">值班手册</button>
+          </div>
+
+          <p class="menu-meta">
+            <span id="menu-seed-text">随机种子 2024</span>
+            <span>同一随机种子 + 同一难度可复现同一局</span>
+          </p>
+          <button class="menu-audio" id="menu-mute" type="button" aria-pressed="false" title="音效开关（M）">音效：开（M）</button>
+          <nav class="menu-links" aria-label="项目链接">
+            <a href="https://github.com/telling890/hackti" target="_blank" rel="noreferrer">GitHub 源码</a>
+            <a href="README.md" target="_blank" rel="noreferrer">网页版说明</a>
+          </nav>
+          <p class="menu-foot">HACKTI · 课程演示项目 · 不使用真实恶意代码 · IP 均为文档保留地址 · 本作不收集任何个人信息 <span id="version">v1.0.0-web</span></p>
+        </div>
       </div>
     </section>
 
@@ -76,7 +96,7 @@
     <main id="play-screen" class="play" hidden>
       <header class="topbar" id="topbar">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">0</span>
+          <span class="brand-mark" aria-hidden="true">H</span>
           <span class="brand-text">HACKTI<small>CYBER RANGE LAB</small></span>
           <span class="difficulty-chip" id="topbar-difficulty">标准</span>
         </div>
@@ -115,7 +135,7 @@
 
           <section class="panel panel-device" aria-label="设备详情与业务简报">
             <header class="panel-head">
-              <h2 id="device-title">值班简报</h2>
+              <h2 id="device-title">任务简报</h2>
               <p class="panel-meta" id="device-meta"></p>
             </header>
             <div class="panel-body" id="device-panel"></div>

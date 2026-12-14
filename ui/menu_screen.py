@@ -113,24 +113,34 @@ class MenuScreen:
 
     def __init__(self) -> None:
         self.buttons: dict[str, Button] = {}
-        width, height, gap = 250, 44, 14
-        rows = (372, 430, 488)
-        left_x, right_x = 378, 652
-        specs = (
-            ("range", "进入红蓝靶场", "primary", left_x, rows[0]),
-            ("start", "防御值班（10 回合）", "default", left_x, rows[1]),
-            ("tutorial", "新手教程 / 值班手册", "default", left_x, rows[2]),
-            ("history", "历史排行榜", "ghost", right_x, rows[0]),
-            ("seed", "更换随机种子", "ghost", right_x, rows[1]),
-            ("continue", "继续上次值班", "ghost", right_x, rows[2]),
-            ("difficulty", "难度：标准模式", "default", left_x, 542),
-            ("quit", "退出游戏", "ghost", right_x, 542),
+        self.buttons["range"] = Button(
+            (330, 352, 300, 92),
+            "01  红蓝靶场",
+            subtitle="RED TEAM · 先打进去",
+            style="primary",
+            font_size=22,
         )
-        for tag, text, style, x, y in specs:
+        self.buttons["start"] = Button(
+            (650, 352, 300, 92),
+            "02  防御值班",
+            subtitle="BLUE TEAM · 10 回合",
+            style="info",
+            font_size=22,
+        )
+        small = {
+            "tutorial": ("新手教程", "default", 330, 462),
+            "continue": ("继续上次", "ghost", 540, 462),
+            "history": ("历史排行榜", "ghost", 750, 462),
+            "seed": ("更换随机种子", "ghost", 330, 512),
+            "difficulty": ("难度：标准模式", "default", 540, 512),
+            "quit": ("退出游戏", "ghost", 750, 512),
+        }
+        for tag, (text, style, x, y) in small.items():
             self.buttons[tag] = Button(
-                (x, y, width, height),
+                (x, y, 190, 40),
                 text,
                 style=style,
+                font_size=13,
                 enabled=False if tag == "continue" else True,
                 tooltip_reason="还没有存档" if tag == "continue" else "",
             )
@@ -148,25 +158,25 @@ class MenuScreen:
             mode = getattr(game, "difficulty_mode", None)
             difficulty_button.text = f"难度：{mode.name if mode else '标准模式'}"
 
-        title_font = draw_utils.get_font(62, True)
+        title_font = draw_utils.get_font(74, True)
         title = title_font.render("HACKTI", True, settings.TEXT)
-        surface.blit(title, (settings.SCREEN_WIDTH // 2 - title.get_width() // 2, 104))
+        surface.blit(title, (settings.SCREEN_WIDTH // 2 - title.get_width() // 2, 64))
         # 标题下方的强调线
         line_width = 220
         pygame.draw.line(
             surface,
             settings.ACCENT,
-            (settings.SCREEN_WIDTH // 2 - line_width // 2, 186),
-            (settings.SCREEN_WIDTH // 2 + line_width // 2, 186),
+            (settings.SCREEN_WIDTH // 2 - line_width // 2, 160),
+            (settings.SCREEN_WIDTH // 2 + line_width // 2, 160),
             2,
         )
         subtitle_font = draw_utils.get_font(22, True)
         subtitle = subtitle_font.render("网络攻防实验室", True, settings.ACCENT)
-        surface.blit(subtitle, (settings.SCREEN_WIDTH // 2 - subtitle.get_width() // 2, 200))
+        surface.blit(subtitle, (settings.SCREEN_WIDTH // 2 - subtitle.get_width() // 2, 168))
 
         tiny = draw_utils.get_font(11)
         english = tiny.render("H A C K T I   ·   C Y B E R   R A N G E   L A B", True, settings.TEXT_FAINT)
-        surface.blit(english, (settings.SCREEN_WIDTH // 2 - english.get_width() // 2, 236))
+        surface.blit(english, (settings.SCREEN_WIDTH // 2 - english.get_width() // 2, 198))
 
         intro = (
             "先当红队：从侦察、弱口令、上传一路打到数据库；再切蓝队，用同一套传感器看自己留下的证据。\n"
@@ -178,10 +188,13 @@ class MenuScreen:
             intro,
             draw_utils.get_font(13),
             settings.TEXT_DIM,
-            (settings.SCREEN_WIDTH // 2 - 330, 272),
-            660,
-            line_height=22,
+            (settings.SCREEN_WIDTH // 2 - 370, 222),
+            740,
+            line_height=21,
         )
+
+        label = draw_utils.get_font(10, True).render("SELECT MODE / 选择模式", True, settings.TEXT_FAINT)
+        surface.blit(label, (330, 322))
 
         mouse_pos = pygame.mouse.get_pos()
         for button in self.buttons.values():
@@ -192,13 +205,13 @@ class MenuScreen:
             f"本次随机种子：{game.seed}（同一随机种子 + 同一难度可复现同一局）"
         )
         seed_image = seed_font.render(seed_text, True, settings.TEXT_FAINT)
-        surface.blit(seed_image, (settings.SCREEN_WIDTH // 2 - seed_image.get_width() // 2, 588))
+        surface.blit(seed_image, (settings.SCREEN_WIDTH // 2 - seed_image.get_width() // 2, 574))
 
         disclaimer = "课程演示项目 · 不使用真实恶意代码 · IP 均为文档保留地址"
         disclaimer_image = seed_font.render(disclaimer, True, settings.TEXT_FAINT)
         surface.blit(
             disclaimer_image,
-            (settings.SCREEN_WIDTH // 2 - disclaimer_image.get_width() // 2, 658),
+            (settings.SCREEN_WIDTH // 2 - disclaimer_image.get_width() // 2, 640),
         )
         version_image = seed_font.render(settings.GAME_VERSION, True, settings.TEXT_FAINT)
         surface.blit(version_image, (settings.SCREEN_WIDTH - 22 - version_image.get_width(), 694))

@@ -50,7 +50,14 @@ class RangeScreen:
     # ------------------------------------------------------------------
     def reset(self) -> None:
         self.engine = RangeEngine.load()
-        self.lines = list(BRIEFING)
+        world = self.engine.world
+        self.lines = [
+            Line(f"任务 {world.code} · {world.name}  [{world.difficulty}]", "head"),
+        ]
+        for row in world.briefing.splitlines():
+            self.lines.append(Line(row, "dim" if row else "out"))
+        self.lines.append(Line("missions 看全部任务；mission <id> 切换；help 看命令。", "hint"))
+        self.lines.append(Line("", "out"))
         self.input = ""
         self.history_index = -1
         self.scroll = 0
@@ -185,7 +192,11 @@ class RangeScreen:
 
         title_font = draw_utils.get_font(15, True)
         surface.blit(
-            title_font.render(f"红蓝靶场 · {world.name}", True, settings.ACCENT),
+            title_font.render(
+                f"红蓝靶场 · {world.code} {world.name}  [{world.difficulty}]",
+                True,
+                settings.ACCENT,
+            ),
             (self.rect.x + 24, self.rect.y + 12),
         )
         info_font = draw_utils.get_font(11)
