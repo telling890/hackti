@@ -19,6 +19,8 @@ from urllib.parse import parse_qs, urlparse
 from sim.world import World, build_world, load_missions
 from sim.line import Line, out
 
+WEAK_PASSWORDS = {"Summer2026!", "Wang2026!", "admin", "123456", "Password1", "admin123"}
+
 
 class RangeEngine:
     def __init__(self, world: World) -> None:
@@ -43,6 +45,7 @@ class RangeEngine:
             "ssh": self.cmd_ssh,
             "curl": self.cmd_curl,
             "mysql": self.cmd_mysql,
+            "proxy": self.cmd_proxy,
             "cat": self.cmd_cat,
             "ls": self.cmd_ls,
             "pwd": self.cmd_pwd,
@@ -63,6 +66,7 @@ class RangeEngine:
             "waf": self.cmd_waf,
             "edr": self.cmd_edr,
             "patch": self.cmd_patch,
+            "reset": self.cmd_reset,
         }
         self.aliases = {"?": "help", "h": "help", "quit": "exit", "q": "exit", "ll": "ls", "dir": "ls"}
 
@@ -179,8 +183,8 @@ class RangeEngine:
         return [
             out("红蓝靶场 · 命令", "head"),
             out("任务：missions 看全部；mission <id> 重开某个任务"),
-            out("红队：nmap gobuster hydra ssh curl mysql cat ls ps netstat sudo"),
-            out("蓝队：alerts sensors netflow http-log auth-log iptables waf edr patch"),
+            out("红队：nmap gobuster hydra ssh curl mysql cat ls ps netstat sudo proxy rotate"),
+            out("蓝队：alerts sensors netflow http-log auth-log iptables waf edr patch reset ssh|db"),
             out("通用：persona red|blue status trace debrief exit clear"),
             out("示例：nmap -sV 203.0.113.10 → gobuster dir -u http://203.0.113.10 -w common.txt", "dim"),
             out("      curl -F \"file=@shell.php\" http://203.0.113.10/upload.php", "dim"),
@@ -227,6 +231,7 @@ class RangeEngine:
             out(f"任务 {w.code} · {w.name}（{w.difficulty}）", "head"),
             out(f"回合 {min(w.tick, w.max_ticks)}/{w.max_ticks}  ·  {w.clock}  ·  身份 {w.persona}"),
             out(f"蓝队怀疑度 {w.detection}%  ·  告警 {len(w.alerts)} 条"),
+            out(f"flags {w.flags_count}/{w.flags_total}  ·  蓝队溯源 {w.blue_trace}%"),
             out(f"当前 shell：{host}（{w.shell_user}）  目录 {w.cwd}"),
             out(f"告警 {len(w.alerts)} 条 · 失败 {w.failed} 次 · webshell {shell}"),
             out(f"防火墙规则 {len(w.firewall)} 条 · WAF 规则 {len(w.waf_rules)} 条 · 上传点补丁 {'已装' if w.patched_upload else '未装'}"),
@@ -511,9 +516,12 @@ class RangeEngine:
         for password in ("123456", "Password1", "admin123"):
             w.add_auth(host.host_id, account, self._source_ip(), False)
         real = host.users.get(account, {}).get("password")
-        if not real:
+        if not real or str(real) not in WEAK_PASSWORDS:
             self._tick(2)
-            return [out("Hydra: 0 valid passwords found", "warn")]
+            return [
+                out("Hydra: 0 valid passwords found", "warn"),
+                out("（这个口令不在弱口令字典里；换强口令确实能挡住 hydra）", "hint"),
+            ]
         w.add_auth(host.host_id, account, self._source_ip(), True)
         w.add_cred(host.host_id, account)
         self._tick(2)
@@ -701,8 +709,13 @@ class RangeEngine:
             database = str(objective.get("database", "prod"))
             rows = host.databases.get(database, {}).get(table, [])
             if rows:
-                w.flag_read = True
-                w.flag_value = str(objective.get("value") or rows[0].get("flag", ""))
+                if w.duel_flags:
+                    for flag in w.duel_flags:
+                        if flag.get("type") == "db" and str(flag.get("table", "")) == table:
+                            w.capture_flag(str(flag.get("id")))
+                else:
+                    w.flag_read = True
+                    w.flag_value = str(objective.get("value") or rows[0].get("flag", ""))
             lines = [out("+----+-------------+---------------------------+", "dim")]
             lines.append(out("| id | name        | flag                      |", "head"))
             lines.append(out("+----+-------------+---------------------------+", "dim"))
@@ -712,6 +725,25 @@ class RangeEngine:
             lines.append(out("flag 已拿到。输入 debrief 看整条链。", "ok"))
             return lines
         return [out("Query OK, 1 row affected", "dim")]
+
+    def cmd_proxy(self, args: list[str]) -> list[Line]:
+        blocked = self._red_only()
+        if blocked:
+            return blocked
+        if not args or args[0].lower() != "rotate":
+            return [out("用法：proxy rotate（换一个出口 IP，清掉防火墙封禁）", "hint")]
+        w = self.world
+        before = len(w.firewall)
+        w.firewall.clear()
+        w.shell_host = "ATK"
+        w.shell_user = w.attacker_user
+        w.cwd = str(w.attacker.get("cwd", "/home/kali"))
+        w.detection_bonus += 12
+        self._tick()
+        return [
+            out(f"已切换出口 IP，清掉 {before} 条封禁规则。", "ok"),
+            out("代价：蓝队多了一条代理节点线索，怀疑度 +12。", "warn"),
+        ]
 
     # ------------------------------------------------------------------
     # 本地 shell
@@ -742,6 +774,14 @@ class RangeEngine:
             w.flag_read = True
             w.flag_value = str(objective.get("value", ""))
             lines.append(out("flag 已拿到。输入 debrief 看整条链。", "ok"))
+        for flag in w.duel_flags:
+            if (
+                flag.get("type") == "file"
+                and str(flag.get("host", "")) == host.host_id
+                and str(flag.get("path", "")) == path
+            ):
+                w.capture_flag(str(flag.get("id")))
+                lines.append(out(f"flag 已拿到（{w.flags_count}/{w.flags_total}）。", "ok"))
         if "db_pass" in content:
             w.known_db_creds = ("dbadmin", "S3cretDb!")
             lines.append(out("（配置文件里有数据库账号：dbadmin / S3cretDb!）", "warn"))
@@ -1007,4 +1047,36 @@ class RangeEngine:
             out("上传点已修补：扩展名白名单 + 禁止 PHP 执行。", "ok"),
             out("作用链：即使文件落地，也不能被当作 PHP 执行。", "dim"),
             out("边界：已经落地的 shell 不会消失，要另外清（EDR）。", "warn"),
+        ]
+
+    def cmd_reset(self, args: list[str]) -> list[Line]:
+        blocked = self._blue_only()
+        if blocked:
+            return blocked
+        ended = self._ended()
+        if ended:
+            return ended
+        if not args or args[0] not in ("ssh", "db"):
+            return [out("用法：reset ssh（重置 Web 登录口令）或 reset db（轮换数据库账号）", "hint")]
+        w = self.world
+        if args[0] == "ssh":
+            web = w.hosts.get("WEB-01")
+            if web is not None:
+                web.users["admin"] = {"password": "N7!vQ2xL#2026", "sudo": True}
+            w.known_creds.discard(("WEB-01", "admin"))
+            self._tick()
+            return [
+                out("WEB-01 / admin 口令已强制重置，旧凭据失效。", "ok"),
+                out("作用链：hydra 的旧结果、已经缓存的密码都不能再登录。", "dim"),
+                out("边界：已经建立的 shell 不会被踢下线。", "warn"),
+            ]
+        db = w.hosts.get("DB-01")
+        if db is not None:
+            db.users["dbadmin"] = {"password": "R8#kPz!2026", "sudo": False}
+        w.known_db_creds = None
+        self._tick()
+        return [
+            out("DB-01 / dbadmin 账号已轮换，旧密码失效。", "ok"),
+            out("作用链：已经读到的配置里的密码不能再查库。", "dim"),
+            out("边界：已经拿到的数据无法收回，flag 只能靠预防。", "warn"),
         ]

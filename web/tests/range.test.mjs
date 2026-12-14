@@ -127,6 +127,9 @@ test('完整链路拿到 flag', () => {
   engine.run('cat /var/www/html/config.php');
   const output = text(engine.run('mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"'));
   assert.match(output, /FLAG\{/);
+  assert.equal(engine.world.capturedFlags.has('db'), true);
+  assert.equal(engine.world.flagRead, false);
+  engine.run('cat /var/www/html/flag.txt');
   assert.equal(engine.world.flagRead, true);
 });
 

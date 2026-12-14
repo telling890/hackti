@@ -1,52 +1,62 @@
 # HACKTI
 
-**终端优先的网络攻防游戏。** 选合同 → 侦察 → 打进去 → 拿 flag → 复盘。
-没有 SOC 仪表盘、没有告警列表、没有行动点、没有生活线——启动就是终端。
+**红蓝对抗的黑客游戏。** 选边，进终端，直接和 AI 打一局：
+红队 14 回合内拿齐两个 flag；蓝队守住，或者把红队打到 100% 暴露。
+没有 SOC 仪表盘、没有合同列表、没有生活线——启动就是选边和终端。
 
 > 所有目标、账号、漏洞均为虚构；不连接任何真实网络，不包含真实恶意代码。
 
 ---
 
-## 玩法
+## 一局怎么打
 
-```
-hackti> select 02
-MISSION 02 // 弱口令  [入门]
-...
+```text
+hackti> red
+SIDE RED // RED TEAM
 kali@atk:~$ nmap -sV 203.0.113.10
+[蓝队 AI] 封禁了攻击来源 IP，红队需要换出口。
+kali@atk:~$ proxy rotate
 kali@atk:~$ hydra -l admin -P rockyou.txt ssh://203.0.113.10
 kali@atk:~$ ssh admin@203.0.113.10
-admin@WEB-01:~$ cat /home/admin/flag.txt
-FLAG{weak-ssh-9d21}
+admin@WEB-01:~$ cat /var/www/html/flag.txt
+```
+```text
+hackti> blue
+SIDE BLUE // BLUE TEAM
+analyst@soc:~$ alerts
+analyst@soc:~$ reset ssh
+analyst@soc:~$ iptables -A INPUT -s 203.0.113.77 -j DROP
+analyst@soc:~$ trace
 ```
 
-- **合同**：三个任务，逐级解锁；完成后记录最佳得分。
-- **红队**：nmap / gobuster / hydra / ssh / curl / mysql / cat / ps / sudo…
-- **蓝队**：`persona blue` → `alerts` / `netflow` / `http-log` / `trace` / `iptables` / `waf` / `edr` / `patch`
-- **怀疑度**：扫描、爆破、上传越多，蓝队越容易封你；到 100% 行动失败。
-- **时间**：每条动作消耗回合，超时失败。
-- **复盘**：`debrief` 给 ATT&CK 链、告警和「哪一步能被拦住」。
+### 红队
 
-### 三个合同
+- 目标：14 回合内拿到 **WEB-01 `flag.txt`** 和 **DB-01 `prod.secrets`** 两个 flag。
+- 工具：`nmap` / `gobuster` / `hydra` / `ssh` / `curl` / `mysql` / `cat` / `sudo`
+- 蓝队 AI 会封 IP、打上传补丁、重置口令、杀 shell、轮换数据库账号。
+- 被封时用 `proxy rotate` 换出口，代价是怀疑度 +12。
+- 怀疑度到 100% 就输。
 
-| id | 任务 | 难度 | 目标 |
-|---|---|---|---|
-| `upload` | 01 上传点 | 入门 | Web 上传 → webshell → 读配置 → 查数据库 |
-| `weak-ssh` | 02 弱口令 | 入门 | 只靠 SSH 弱口令，拿 admin 家目录的 flag |
-| `pivot` | 03 三跳横向 | 进阶 | 暴露终端 → 内网 Web → 数据库，逐级跳 |
+### 蓝队
 
-合同解锁：01 / 02 默认开放；03 需要先完成任意一个。
+- 目标：守住 14 回合，别让红队拿齐两个 flag。
+- 取证：`alerts` / `sensors` / `netflow` / `http-log` / `auth-log` / `edr` / `trace`
+- 控制：`iptables -A INPUT -s <ip> -j DROP` / `waf block <path>`
+- 根治：`patch upload` / `reset ssh` / `reset db` / `edr kill shell`
+- 红队 AI 会换出口、重试爆破；只靠封 IP 不够。
 
 ---
 
 ## 界面
 
-左边是终端，右边是任务 HUD：目标、主机、端口、判断度、网络关系。
-没有按钮面板——所有操作都靠命令。
+左边终端，右边对局 HUD：双方目标、两个 flag、怀疑度、蓝队溯源、AI 最近动作。
+没有任何按钮面板——全部命令操作。
 
-![启动终端](design/realops/截图-HACKTI终端游戏.png)
+![选边](design/realops/截图-HACKTI选边.png)
 
-![任务终端](design/realops/截图-HACKTI任务.png)
+![红队对抗](design/realops/截图-HACKTI红队对抗.png)
+
+![蓝队对抗](design/realops/截图-HACKTI蓝队对抗.png)
 
 ---
 
@@ -59,6 +69,8 @@ py -3.10 -m pip install -r requirements.txt
 py -3.10 main.py
 ```
 
+或者双击桌面 **HACKTI** 快捷方式。
+
 ### 网页
 
 ```powershell
@@ -67,31 +79,30 @@ py -3.10 -m http.server 8123
 # http://127.0.0.1:8123/
 ```
 
-网页版和桌面版共用 `data/range_missions.json` 与同一套规则引擎。
+网页和桌面共用 `data/range_missions.json`、`sim/` 规则与同一套 AI 逻辑。
 
 ---
 
-## 怎么工作
+## 对抗 AI 怎么工作
 
-```text
-World（主机 / 服务 / 用户 / 文件 / DB / 防火墙 / WAF）
-  ├─ 红队命令 → 写事件：flow / http / auth / process / file / db
-  ├─ 蓝队命令 → 改状态：firewall / waf / edr / patch
-  └─ 传感器   → 有损投影：netflow / http / auth / edr / file / db
-                     └─ 告警 → 怀疑度 → 蓝队封禁
-```
+蓝队 AI 只看告警，不偷看红队终端：
 
-- 规则引擎：`sim/world.py` + `sim/engine.py`；网页镜像 `web/js/core/range.js`
-- 应用壳：`hackti_app/`（Pygame）与 `web/js/app.js`（浏览器）
-- 任务数据：`data/range_missions.json`
-- 进度：桌面 `saves/hackti_progress.json`；网页 `localStorage`
+- 看到扫描 → 封 IP（有冷却）
+- 看到上传 → 打补丁；看到 webshell → EDR 杀 shell
+- 看到爆破 → 重置 SSH 口令
+- 看到数据库查询 → 轮换数据库账号
+
+红队 AI 按真实攻击链推进：
+
+- 侦察 → 爆破 → SSH → 读 Web flag → 读配置 → 查库
+- 被防火墙拦住 → 换出口；口令被重置 → 重新爆破
 
 ---
 
 ## 测试
 
 ```powershell
-py -3.10 -m pytest tests -q        # 31 passed
+py -3.10 -m pytest tests -q        # 33 passed
 cd web
 node tests/range.test.mjs          # 24/24
 node tools/browser-app.mjs         # 15/15（需要本机 Chrome/Edge）
@@ -105,8 +116,10 @@ node tools/browser-app.mjs         # 15/15（需要本机 Chrome/Edge）
 hackti/
 ├─ main.py                 入口
 ├─ settings.py             配置与配色
-├─ sim/                    世界模型、命令引擎、任务装载
-├─ hackti_app/             Pygame 终端应用
+├─ sim/                    世界模型、命令引擎、双 flag
+├─ hackti_app/             Pygame 终端 + 对抗 AI
+│  ├─ app.py               选边 / 对局 / 结算
+│  └─ duel.py              蓝队 AI / 红队 AI / 胜负
 ├─ data/range_missions.json
 ├─ web/                    终端优先的网页版
 ├─ tests/                  Python 测试
@@ -119,7 +132,7 @@ hackti/
 - 所有目标使用 RFC 5737 文档保留段；域名使用 example 域；
 - 不扫描、不连接、不攻击真实主机；命令由本地状态机实现；
 - 不包含可运行恶意代码；webshell 只是教学字符串；
-- 不收集个人信息；网页进度只写入浏览器 `localStorage`。
+- 不收集个人信息；网页不写入任何账号数据。
 
 ## License
 

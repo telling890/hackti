@@ -7,6 +7,7 @@
 (function (global) {
   'use strict';
   const ZDD = (global.ZDD = global.ZDD || {});
+  const WEAK_PASSWORDS = new Set(['Summer2026!', 'Wang2026!', 'admin', '123456', 'Password1', 'admin123']);
 
   function line(text, style) {
     return { text: String(text === undefined || text === null ? '' : text), style: style || 'out' };
@@ -61,6 +62,10 @@
       this.briefing = String(this.scenario.briefing || '');
       this.maxTicks = Number(this.scenario.max_ticks || 10);
       this.objective = Object.assign({}, this.scenario.objective || {});
+      this.duelFlags = ((this.scenario.duel || {}).flags || []).map((item) => Object.assign({}, item));
+      this.capturedFlags = new Set();
+      this.blueTrace = 0;
+      this.detectionBonus = 0;
       this.attacker = Object.assign({}, this.scenario.attacker || {});
       this.attackerIp = String(this.attacker.ip || '203.0.113.77');
       this.attackerUser = String(this.attacker.user || 'kali');
@@ -326,7 +331,22 @@
     }
 
     get detection() {
-      return Math.max(0, Math.min(100, this.alerts.length * 18 + Math.max(0, this.actions - 2) * 3));
+      return Math.max(0, Math.min(100, this.alerts.length * 18 + Math.max(0, this.actions - 2) * 3 + this.detectionBonus));
+    }
+
+    get flagsTotal() {
+      return this.duelFlags.length;
+    }
+
+    get flagsCount() {
+      return this.capturedFlags.size;
+    }
+
+    captureFlag(flagId) {
+      this.capturedFlags.add(String(flagId));
+      const flag = this.duelFlags.find((item) => String(item.id) === String(flagId));
+      if (flag) this.flagValue = String(flag.value || '');
+      if (this.duelFlags.length && this.capturedFlags.size >= this.duelFlags.length) this.flagRead = true;
     }
 
     advance(cost) {
@@ -376,7 +396,9 @@
         ssh: this.cmdSsh,
         curl: this.cmdCurl,
         mysql: this.cmdMysql,
+        proxy: this.cmdProxy,
         cat: this.cmdCat,
+        reset: this.cmdReset,
         ls: this.cmdLs,
         pwd: this.cmdPwd,
         whoami: this.cmdWhoami,
@@ -502,8 +524,8 @@
       return [
         line('红蓝靶场 · 命令', 'head'),
         line('任务：missions 看全部；mission <id> 重开某个任务'),
-        line('红队：nmap gobuster hydra ssh curl mysql cat ls ps netstat sudo'),
-        line('蓝队：alerts sensors netflow http-log auth-log iptables waf edr patch'),
+        line('红队：nmap gobuster hydra ssh curl mysql cat ls ps netstat sudo proxy rotate'),
+        line('蓝队：alerts sensors netflow http-log auth-log iptables waf edr patch reset ssh|db'),
         line('通用：persona red|blue status trace debrief clear exit'),
         line('示例：nmap -sV 203.0.113.10 → gobuster dir -u http://203.0.113.10 -w common.txt', 'dim'),
         line('      hydra -l admin -P rockyou.txt ssh://203.0.113.10 → ssh admin@203.0.113.10', 'dim'),
@@ -544,6 +566,7 @@
       return [
         line(`回合 ${Math.min(w.tick, w.maxTicks)}/${w.maxTicks}  ·  ${w.clock}  ·  身份 ${w.persona}`, 'head'),
         line(`蓝队怀疑度 ${w.detection}%  ·  告警 ${w.alerts.length} 条`),
+        line(`flags ${w.flagsCount}/${w.flagsTotal}  ·  蓝队溯源 ${w.blueTrace}%`),
         line(`当前 shell：${w.shellHost}（${w.shellUser}）  目录 ${w.cwd}`),
         line(`告警 ${w.alerts.length} 条 · 失败 ${w.failed} 次 · webshell ${shell}`),
         line(`防火墙 ${w.firewall.length} 条 · WAF ${w.wafRules.length} 条 · 上传点补丁 ${w.patchedUpload ? '已装' : '未装'}`),
@@ -812,9 +835,12 @@
         w.addAuth(host.hostId, account, this.sourceIp(), false);
       }
       const real = (host.users[account] || {}).password;
-      if (!real) {
+      if (!real || !WEAK_PASSWORDS.has(String(real))) {
         this.tick(2);
-        return [line('Hydra: 0 valid passwords found', 'warn')];
+        return [
+          line('Hydra: 0 valid passwords found', 'warn'),
+          line('（这个口令不在弱口令字典里；换强口令确实能挡住 hydra）', 'hint'),
+        ];
       }
       w.addAuth(host.hostId, account, this.sourceIp(), true);
       w.addCred(host.hostId, account);
@@ -1000,8 +1026,14 @@
         const database = String(objective.database || 'prod');
         const rows = ((host.databases[database] || {})[table]) || [];
         if (rows.length) {
-          w.flagRead = true;
-          w.flagValue = String(objective.value || rows[0].flag || '');
+          if (w.duelFlags.length) {
+            for (const flag of w.duelFlags) {
+              if (flag.type === 'db' && String(flag.table || '') === table) w.captureFlag(flag.id);
+            }
+          } else {
+            w.flagRead = true;
+            w.flagValue = String(objective.value || rows[0].flag || '');
+          }
         }
         const out = [
           line('+----+-------------+---------------------------+', 'dim'),
@@ -1016,6 +1048,57 @@
         return out;
       }
       return [line('Query OK, 1 row affected', 'dim')];
+    }
+
+    cmdProxy(args) {
+      const blocked = this.redOnly();
+      if (blocked) return blocked;
+      if (!args.length || String(args[0]).toLowerCase() !== 'rotate') {
+        return [line('用法：proxy rotate（换一个出口 IP，清掉防火墙封禁）', 'hint')];
+      }
+      const w = this.world;
+      const before = w.firewall.length;
+      w.firewall.length = 0;
+      w.shellHost = 'ATK';
+      w.shellUser = w.attackerUser;
+      w.cwd = String(w.attacker.cwd || '/home/kali');
+      w.detectionBonus += 12;
+      this.tick();
+      return [
+        line(`已切换出口 IP，清掉 ${before} 条封禁规则。`, 'ok'),
+        line('代价：蓝队多了一条代理节点线索，怀疑度 +12。', 'warn'),
+      ];
+    }
+
+    cmdReset(args) {
+      const blocked = this.blueOnly();
+      if (blocked) return blocked;
+      const ended = this.ended();
+      if (ended) return ended;
+      if (!args.length || !['ssh', 'db'].includes(args[0])) {
+        return [line('用法：reset ssh（重置 Web 登录口令）或 reset db（轮换数据库账号）', 'hint')];
+      }
+      const w = this.world;
+      if (args[0] === 'ssh') {
+        const web = w.hosts['WEB-01'];
+        if (web) web.users.admin = { password: 'N7!vQ2xL#2026', sudo: true };
+        w.knownCreds.delete('WEB-01|admin');
+        this.tick();
+        return [
+          line('WEB-01 / admin 口令已强制重置，旧凭据失效。', 'ok'),
+          line('作用链：hydra 的旧结果、已经缓存的密码都不能再登录。', 'dim'),
+          line('边界：已经建立的 shell 不会被踢下线。', 'warn'),
+        ];
+      }
+      const db = w.hosts['DB-01'];
+      if (db) db.users.dbadmin = { password: 'R8#kPz!2026', sudo: false };
+      w.knownDbCreds = null;
+      this.tick();
+      return [
+        line('DB-01 / dbadmin 账号已轮换，旧密码失效。', 'ok'),
+        line('作用链：已经读到的配置里的密码不能再查库。', 'dim'),
+        line('边界：已经拿到的数据无法收回，flag 只能靠预防。', 'warn'),
+      ];
     }
 
     cmdCat(args) {
@@ -1038,6 +1121,12 @@
         w.flagRead = true;
         w.flagValue = String(objective.value || '');
         out.push(line('flag 已拿到。输入 debrief 看整条链。', 'ok'));
+      }
+      for (const flag of w.duelFlags) {
+        if (flag.type === 'file' && String(flag.host || '') === host.hostId && String(flag.path || '') === path) {
+          w.captureFlag(flag.id);
+          out.push(line(`flag 已拿到（${w.flagsCount}/${w.flagsTotal}）。`, 'ok'));
+        }
       }
       if (content.includes('db_pass')) {
         w.knownDbCreds = ['dbadmin', 'S3cretDb!'];

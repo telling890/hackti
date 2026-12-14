@@ -58,6 +58,10 @@ class World:
         self.briefing = str(scenario.get("briefing", ""))
         self.max_ticks = int(scenario.get("max_ticks", 10))
         self.objective = dict(scenario.get("objective", {}))
+        self.duel_flags = [dict(item) for item in ((scenario.get("duel") or {}).get("flags") or [])]
+        self.captured_flags: set[str] = set()
+        self.blue_trace = 0
+        self.detection_bonus = 0
         self.attacker = dict(scenario.get("attacker", {}))
         self.attacker_ip = str(self.attacker.get("ip", "203.0.113.77"))
         self.attacker_user = str(self.attacker.get("user", "kali"))
@@ -370,8 +374,25 @@ class World:
     @property
     def detection(self) -> int:
         """蓝队怀疑度：告警越多、动作越多，越容易被封。"""
-        value = len(self.alerts) * 18 + max(0, self.actions - 2) * 3
+        value = len(self.alerts) * 18 + max(0, self.actions - 2) * 3 + int(self.detection_bonus)
         return max(0, min(100, value))
+
+    @property
+    def flags_total(self) -> int:
+        return len(self.duel_flags)
+
+    @property
+    def flags_count(self) -> int:
+        return len(self.captured_flags)
+
+    def capture_flag(self, flag_id: str) -> None:
+        self.captured_flags.add(str(flag_id))
+        for flag in self.duel_flags:
+            if str(flag.get("id")) == str(flag_id):
+                self.flag_value = str(flag.get("value", ""))
+                break
+        if self.duel_flags and len(self.captured_flags) >= len(self.duel_flags):
+            self.flag_read = True
 
     def advance(self, cost: int = 1) -> None:
         self.last_tick = self.tick

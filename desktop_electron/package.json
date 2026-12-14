@@ -1,7 +1,7 @@
 {
   "name": "hackti-portable",
   "version": "1.9.0",
-  "description": "HACKTI：网络攻防实验室 · 单文件便携版",
+  "description": "HACKTI：红蓝对抗 · 单文件便携版",
   "main": "main.js",
   "author": "Hackti",
   "license": "MIT",
@@ -40,4 +40,3 @@
     }
   }
 }
-

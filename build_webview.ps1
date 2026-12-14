@@ -35,7 +35,7 @@ $versionText = Get-Content $versionSrc -Raw -Encoding UTF8
 $versionText = $versionText.Replace("1, 8, 0, 0", "1, 9, 0, 0")
 $versionText = $versionText.Replace("'1.8.0.0'", "'1.9.0.0'")
 $versionText = $versionText.Replace("'HACKTI.exe'", "'HACKTI-桌面完整版.exe'")
-$versionText = $versionText.Replace("'HACKTI：网络攻防实验室'", "'HACKTI：网络攻防实验室（桌面完整版）'")
+$versionText = $versionText.Replace("'HACKTI：红蓝对抗'", "'HACKTI：红蓝对抗（桌面完整版）'")
 Set-Content -Path $versionOut -Value $versionText -Encoding UTF8
 # Windows PowerShell 5.1 的 Set-Content 会带 BOM；PyInstaller 的版本文件改成无 BOM 更稳
 [IO.File]::WriteAllText($versionOut, [IO.File]::ReadAllText($versionOut), (New-Object Text.UTF8Encoding($false)))

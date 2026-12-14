@@ -1,45 +1,51 @@
 #!/usr/bin/env node
-/* HACKTI 网页版浏览器测试：合同 → 任务 → 终端 → 结算。 */
+/* HACKTI 网页版浏览器测试：红蓝对抗选边 → 终端 → 结算。 */
 import { openSession, sleep } from './cdp.mjs';
 
 const session = await openSession({ width: 1440, height: 900 });
 
 try {
-  session.check('启动即终端合同界面', await session.evaluate(`__hackti.state === 'boot'`));
+  session.check('启动即选边', await session.evaluate(`__hackti.state === 'boot'`));
   const boot = await session.evaluate(`document.getElementById('term-screen').textContent`);
-  session.check('合同列表包含三个任务', boot.includes('上传点') && boot.includes('弱口令') && boot.includes('三跳横向'));
-  session.check('HUD 显示合同状态', (await session.evaluate(`document.getElementById('hud').textContent`)).includes('CONTRACTS'));
+  session.check('启动页包含红蓝两边', boot.includes('RED') && boot.includes('BLUE') && boot.includes('14 回合'));
 
-  await session.evaluate(`__hackti.submit('select 03')`);
-  session.check('前置未完成时锁定 03', await session.evaluate(`__hackti.state === 'boot' && document.getElementById('term-screen').textContent.includes('还没解锁')`));
-
-  await session.evaluate(`__hackti.submit('select 02')`);
+  await session.evaluate(`__hackti.submit('red')`);
   await sleep(120);
-  session.check('进入 02 弱口令任务', await session.evaluate(`__hackti.state === 'mission' && __hackti.missionId === 'weak-ssh'`));
-  session.check('HUD 显示任务与目标', (await session.evaluate(`document.getElementById('hud').textContent`)).includes('OBJECTIVE'));
+  session.check('进入红队对局', await session.evaluate(`__hackti.state === 'duel' && __hackti.duel.side === 'red'`));
+  session.check('HUD 显示两个 flag', (await session.evaluate(`document.getElementById('hud').textContent`)).includes('FLAGS'));
 
   await session.evaluate(`__hackti.submit('nmap -sV 203.0.113.10')`);
   await sleep(120);
   const scan = await session.evaluate(`document.getElementById('term-screen').textContent`);
   session.check('nmap 输出真实服务', scan.includes('OpenSSH') && scan.includes('22'));
-  session.check('检测度上升', (await session.evaluate(`__hackti.engine.world.detection`)) > 0);
+  session.check('蓝队 AI 有反应', scan.includes('蓝队 AI'));
+  session.check('检测度上升', (await session.evaluate(`__hackti.duel.world.detection`)) > 0);
 
   for (const command of [
+    'proxy rotate',
     'hydra -l admin -P rockyou.txt ssh://203.0.113.10',
     'ssh admin@203.0.113.10',
-    'cat /home/admin/flag.txt',
+    'cat /var/www/html/flag.txt',
+    'cat /var/www/html/config.php',
+    'mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"',
   ]) {
+    if (await session.evaluate(`__hackti.state !== 'duel'`)) break;
     await session.evaluate(`__hackti.submit(${JSON.stringify(command)})`);
-    await sleep(100);
+    await sleep(80);
   }
-  session.check('拿到 flag 后进入复盘', await session.evaluate(`__hackti.state === 'debrief' && __hackti.lastOutcome === '成功'`));
-  const debrief = await session.evaluate(`document.getElementById('term-screen').textContent`);
-  session.check('复盘显示得分与评级', debrief.includes('得分') && debrief.includes('评级'));
-  session.check('进度写入 localStorage', await session.evaluate(`Boolean(JSON.parse(localStorage.getItem('hackti.progress.v1')).completed['weak-ssh'])`));
+  session.check('红队可以赢下对局', await session.evaluate(`__hackti.state === 'end' && __hackti.duel.winner === 'red'`));
+  session.check('结算显示 MATCH OVER', (await session.evaluate(`document.getElementById('term-screen').textContent`)).includes('MATCH OVER'));
 
-  await session.evaluate(`__hackti.submit('retry')`);
-  session.check('retry 重开任务', await session.evaluate(`__hackti.state === 'mission'`));
-  await session.screenshot('hackti-app');
+  await session.evaluate(`__hackti.submit('rematch')`);
+  session.check('rematch 重开', await session.evaluate(`__hackti.state === 'duel' && __hackti.duel.winner === ''`));
+
+  await session.evaluate(`__hackti.submit('switch')`);
+  await session.evaluate(`__hackti.submit('blue')`);
+  await sleep(100);
+  session.check('可以换到蓝队', await session.evaluate(`__hackti.state === 'duel' && __hackti.duel.side === 'blue'`));
+  await session.evaluate(`__hackti.submit('reset ssh')`);
+  session.check('蓝队能重置口令', (await session.evaluate(`document.getElementById('term-screen').textContent`)).includes('口令已强制重置'));
+  await session.screenshot('hackti-duel');
 
   await session.resize(390, 844, true);
   await sleep(200);

@@ -1,6 +1,6 @@
 # HACKTI · 网页版
 
-终端优先的红队行动游戏，和桌面版共用 `data/range_missions.json` 与同一套规则。
+终端优先的红蓝对抗游戏，和桌面版共用 `data/range_missions.json`、`sim/` 规则与同一套 AI 逻辑。
 
 ## 运行
 
@@ -12,20 +12,28 @@ py -3.10 -m http.server 8123
 
 也可以直接双击 `index.html`（经典脚本，无构建步骤）。
 
-## 玩法
+## 对抗
 
 ```text
-select 02
+red
 nmap -sV 203.0.113.10
+proxy rotate
 hydra -l admin -P rockyou.txt ssh://203.0.113.10
 ssh admin@203.0.113.10
-cat /home/admin/flag.txt
+cat /var/www/html/flag.txt
 ```
 
-- `contracts` / `records` / `select <id>`
-- 任务内：`nmap` / `gobuster` / `hydra` / `ssh` / `curl` / `mysql` / `cat` / `ps`
-- 蓝队：`persona blue` → `alerts` / `netflow` / `http-log` / `trace` / `iptables` / `waf` / `edr` / `patch`
-- `hint` 花 10 分换提示；`debrief` 复盘；`abort` 放弃
+```text
+blue
+alerts
+reset ssh
+iptables -A INPUT -s 203.0.113.77 -j DROP
+trace
+```
+
+- 红队：14 回合内拿 WEB / DB 两个 flag；怀疑度 100% 判负。
+- 蓝队：守住 14 回合；红队拿齐两个 flag 判负。
+- 命令：`status` / `map` / `help` / `rematch` / `switch` / `abort`
 
 ## 开发
 

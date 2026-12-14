@@ -112,7 +112,7 @@ function createWindow(port, show) {
     minHeight: 600,
     show,
     backgroundColor: '#080d14',
-    title: 'HACKTI：网络攻防实验室',
+    title: 'HACKTI：红蓝对抗',
     icon: path.join(__dirname, 'assets', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
@@ -171,4 +171,3 @@ main().catch((error) => {
   console.error(error);
   app.exit(1);
 });
-

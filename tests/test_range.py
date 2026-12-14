@@ -85,6 +85,10 @@ class RedChainTest(EngineBase):
         self.assertEqual(self.world.known_db_creds, ("dbadmin", "S3cretDb!"))
         output = self.run_cmd('mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"')
         self.assertIn("FLAG{", output)
+        self.assertIn("db", self.world.captured_flags)
+        self.assertFalse(self.world.flag_read)
+        self.run_cmd("cat /var/www/html/flag.txt")
+        self.assertIn("web", self.world.captured_flags)
         self.assertTrue(self.world.flag_read)
 
     def test_mysql_from_attacker_fails(self) -> None:

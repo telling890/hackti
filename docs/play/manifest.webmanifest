@@ -1,7 +1,7 @@
 {
-  "name": "HACKTI · 红队行动",
+  "name": "HACKTI · 红蓝对抗",
   "short_name": "HACKTI",
-  "description": "HACKTI：终端优先的红队行动游戏。选合同、侦察、打进去、拿 flag，再切蓝队复盘。所有目标与账号均为虚构。",
+  "description": "HACKTI：终端优先的红蓝对抗黑客游戏。红队拿两个 flag，蓝队守住 14 回合。所有目标与账号均为虚构。",
   "lang": "zh-CN",
   "start_url": "./index.html",
   "scope": "./",

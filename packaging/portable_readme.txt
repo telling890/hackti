@@ -1,4 +1,4 @@
-HACKTI · 红队行动  v1.0.0（Windows 64 位）
+HACKTI · 红蓝对抗  v1.0.0（Windows 64 位）
 =========================================================
 
 【启动】
@@ -9,22 +9,22 @@ PyInstaller 程序的常见现象：
   更多信息 → 仍要运行。
 
 【怎么玩】
-启动就是终端：
+启动就是选边：
 
-  contracts                 看合同
-  select 02                 选一个任务
+  red                       当红队：14 回合拿两个 flag
+  blue                      当蓝队：守住 14 回合
   nmap -sV 203.0.113.10     侦察
   hydra -l admin -P rockyou.txt ssh://203.0.113.10
   ssh admin@203.0.113.10
   cat /home/admin/flag.txt
 
-任务内：
+对局内：
   help                      看命令
-  objectives / map          看目标与网络
-  hint                      花 10 分换提示
-  persona blue              切蓝队，用传感器看自己
-  debrief                   复盘
-  abort                     放弃
+  status / map              看对局与网络
+  alerts                    蓝队看告警
+  proxy rotate              红队被封锁时换出口
+  rematch / switch          重开 / 换边
+  abort                     结束对局
 
 【文件】
   saves/hackti_progress.json  你的完成记录；删除即可重置。

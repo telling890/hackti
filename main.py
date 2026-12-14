@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""HACKTI · 红队行动 程序入口。
+"""HACKTI · 红蓝对抗 程序入口。
 
 用法：
     python main.py
@@ -14,7 +14,7 @@ import sys
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="HACKTI：红队行动（所有目标与账号均为虚构）")
+    parser = argparse.ArgumentParser(description="HACKTI：红蓝对抗（所有目标与账号均为虚构）")
     parser.add_argument("--selftest", action="store_true", help="只检查任务数据后退出")
     args = parser.parse_args(argv)
 

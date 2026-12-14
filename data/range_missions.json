@@ -21,6 +21,25 @@
         "table": "secrets",
         "value": "FLAG{upload-to-db-2f7c}"
       },
+      "duel": {
+        "flags": [
+          {
+            "id": "web",
+            "type": "file",
+            "host": "WEB-01",
+            "path": "/var/www/html/flag.txt",
+            "value": "FLAG{edge-web-7c1a}"
+          },
+          {
+            "id": "db",
+            "type": "db",
+            "host": "DB-01",
+            "database": "prod",
+            "table": "secrets",
+            "value": "FLAG{upload-to-db-2f7c}"
+          }
+        ]
+      },
       "kill_chain": [
         ["侦察", "T1595 主动扫描", "nmap / gobuster"],
         ["初始访问", "T1190 利用公开应用", "上传点 / webshell"],
@@ -55,6 +74,7 @@
             "/var/www/html/index.php": "<?php echo 'Night Shift Shop'; ?>",
             "/var/www/html/upload.php": "<?php\n// 没有做文件类型校验，也没有做扩展名白名单\n$name = basename($_FILES['file']['name']);\nmove_uploaded_file($_FILES['file']['tmp_name'], __DIR__ . '/uploads/' . $name);\necho 'uploaded';\n",
             "/var/www/html/config.php": "<?php\n$db_host = '10.0.1.30';\n$db_user = 'dbadmin';\n$db_pass = 'S3cretDb!';\n$db_name = 'prod';\n",
+            "/var/www/html/flag.txt": "FLAG{edge-web-7c1a}\n",
             "/var/www/html/uploads/.keep": ""
           }
         },

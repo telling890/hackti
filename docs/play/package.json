@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "HACKTI 网页版：终端优先的红队行动游戏。",
+  "description": "HACKTI 网页版：终端优先的红蓝对抗游戏。",
   "scripts": {
     "build:data": "node tools/build-data.mjs",
     "test": "node tests/range.test.mjs && node tools/browser-app.mjs",

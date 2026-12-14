@@ -15,7 +15,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-APP_TITLE = "HACKTI：网络攻防实验室 v1.0.0"
+APP_TITLE = "HACKTI：红蓝对抗 v1.0.0"
 DEFAULT_PORT = 8123
 
 
@@ -167,4 +167,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-
