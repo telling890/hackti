@@ -9,7 +9,10 @@ try {
   const boot = await session.evaluate(`document.getElementById('term-screen').textContent`);
   session.check('启动页包含红蓝两边', boot.includes('RED') && boot.includes('BLUE') && boot.includes('14 回合'));
 
-  await session.evaluate(`__hackti.submit('red')`);
+  await session.evaluate(`document.getElementById('term-input').focus()`);
+  await session.send('Input.insertText', { text: 'red' });
+  await session.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await session.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
   await sleep(120);
   session.check('进入红队对局', await session.evaluate(`__hackti.state === 'duel' && __hackti.duel.side === 'red'`));
   session.check('HUD 显示两个 flag', (await session.evaluate(`document.getElementById('hud').textContent`)).includes('FLAGS'));

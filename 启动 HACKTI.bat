@@ -1,6 +1,8 @@
 @echo off
 cd /d "%~dp0"
-echo Starting HACKTI ...
-echo In the game terminal: type red or blue, then Enter.
-py -3.10 main.py
-if errorlevel 1 pause
+pyw -3.10 -c "import sys" >nul 2>nul
+if errorlevel 1 (
+  py -3.10 main.py
+) else (
+  start "" pyw -3.10 main.py
+)

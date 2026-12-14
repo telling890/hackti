@@ -512,10 +512,62 @@ class App:
         pygame.quit()
 
 
+def _focus_window() -> None:
+    """把 SDL 窗口拉回主屏并抢到前台（Windows 的前台锁需要 AttachThreadInput）。"""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        handle = pygame.display.get_wm_info().get("window")
+        if not handle:
+            return
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+
+        class RECT(ctypes.Structure):
+            _fields_ = [
+                ("left", wintypes.LONG),
+                ("top", wintypes.LONG),
+                ("right", wintypes.LONG),
+                ("bottom", wintypes.LONG),
+            ]
+
+        rect = RECT()
+        user32.GetWindowRect(handle, ctypes.byref(rect))
+        width = max(640, int(rect.right - rect.left))
+        height = max(480, int(rect.bottom - rect.top))
+        screen_w = int(user32.GetSystemMetrics(0))
+        screen_h = int(user32.GetSystemMetrics(1))
+        x = max(0, (screen_w - width) // 2)
+        y = max(0, (screen_h - height) // 2)
+        user32.SetWindowPos(handle, 0, x, y, width, height, 0x0040)  # SWP_SHOWWINDOW
+        user32.ShowWindow(handle, 9)  # SW_RESTORE
+        user32.BringWindowToTop(handle)
+
+        foreground = user32.GetForegroundWindow()
+        if foreground != handle:
+            foreground_thread = user32.GetWindowThreadProcessId(foreground, None)
+            current_thread = kernel32.GetCurrentThreadId()
+            user32.AttachThreadInput(foreground_thread, current_thread, True)
+            user32.SetForegroundWindow(handle)
+            user32.SetFocus(handle)
+            user32.AttachThreadInput(foreground_thread, current_thread, False)
+        user32.SwitchToThisWindow(handle, True)
+    except Exception:
+        pass
+
+
 def main() -> int:
+    import os
+
+    os.environ.setdefault("SDL_VIDEO_CENTERED", "1")
     pygame.init()
     screen = pygame.display.set_mode((W, H))
     pygame.display.set_caption(f"{settings.GAME_TITLE} · 红蓝对抗 {settings.GAME_VERSION}")
+    pygame.event.pump()
+    for _ in range(3):
+        _focus_window()
+        pygame.time.delay(120)
     text.set_font_path(settings.find_chinese_font())
     App(screen).run()
     return 0

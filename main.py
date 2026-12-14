@@ -31,5 +31,36 @@ def main(argv: list[str] | None = None) -> int:
     return run_app()
 
 
+def _fatal() -> int:
+    import traceback
+
+    detail = traceback.format_exc()
+    try:
+        import settings
+
+        log = settings.SAVE_DIR / "error.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text(detail, encoding="utf-8")
+    except Exception:
+        log = None
+    try:
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(
+            0,
+            f"HACKTI 启动失败：\n\n{detail[-1200:]}\n\n日志：{log}",
+            "HACKTI",
+            0x10,
+        )
+    except Exception:
+        pass
+    return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except SystemExit:
+        raise
+    except Exception:
+        sys.exit(_fatal())

@@ -71,6 +71,7 @@
         this.historyIndex = this.history.length;
         this.updateHint();
       });
+      document.querySelector('.terminal').addEventListener('click', () => inputEl.focus());
     }
 
     print(text, style) {
@@ -130,6 +131,7 @@
       this.print('');
       this.print('输入 red 或 blue 开始；help 看命令；quit 退出。', 'hint');
       this.update();
+      inputEl.focus();
     }
 
     start(side) {
@@ -379,6 +381,12 @@
 
     // ----------------------------------------------------------------
     onKey(event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        this.submit(inputEl.value);
+        inputEl.value = '';
+        return;
+      }
       if (event.key === 'ArrowUp') {
         event.preventDefault();
         this.browse(-1);
