@@ -31,6 +31,16 @@ async function startGame() {
 }
 
 try {
+  // 新主菜单：红蓝靶场是一级入口
+  await session.click('#menu-range');
+  await sleep(420);
+  session.check(
+    '主菜单进入红蓝靶场',
+    await session.evaluate(`__zdd.terminal.rangeMode && !document.getElementById('terminal').hidden`),
+  );
+  await session.reload();
+  await sleep(500);
+
   await startGame();
   session.check('值班界面已开始', await session.evaluate(`document.getElementById('app').dataset.state === 'playing'`));
 

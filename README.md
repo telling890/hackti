@@ -134,7 +134,7 @@ node tests/console.test.mjs            # 25/25
 node tests/range.test.mjs              # 21/21
 
 # 浏览器（需要本机 Chrome/Edge）
-node tools/browser-terminal.mjs        # 36/36
+node tools/browser-terminal.mjs        # 37/37
 node tools/browser-smoke.mjs           # 41/41
 ```
 

@@ -56,3 +56,4 @@ jobs:
           node tests/zscript.test.mjs
           node tests/defense.test.mjs
           node tests/console.test.mjs
+          node tests/range.test.mjs
