@@ -9,6 +9,33 @@ try {
   const boot = await session.evaluate(`document.getElementById('term-screen').textContent`);
   session.check('启动页包含红蓝两边', boot.includes('RED') && boot.includes('BLUE') && boot.includes('14 回合'));
 
+  // 教程：真实键盘输入 tutorial blue，按步骤走完。
+  await session.evaluate(`document.getElementById('term-input').focus()`);
+  await session.send('Input.insertText', { text: 'tutorial blue' });
+  await session.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await session.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await sleep(150);
+  session.check('教程可以启动', await session.evaluate(`__hackti.state === 'tutorial' && __hackti.lesson.side === 'blue'`));
+  for (const command of [
+    'alerts',
+    'iptables -A INPUT -s 203.0.113.77 -j DROP',
+    'reset ssh',
+    'patch upload',
+    'edr kill shell',
+    'trace',
+  ]) {
+    await session.evaluate(`__hackti.submit(${JSON.stringify(command)})`);
+    await sleep(60);
+  }
+  session.check('教程可以完成', await session.evaluate(`__hackti.state === 'tutorial_end' && __hackti.lesson.completed`));
+  session.check('教程完成提示', (await session.evaluate(`document.getElementById('term-screen').textContent`)).includes('教程完成'));
+
+  await session.evaluate(`__hackti.submit('red')`);
+  await sleep(120);
+  session.check('教程后可以开正式对局', await session.evaluate(`__hackti.state === 'duel' && __hackti.duel.side === 'red'`));
+
+  // 真实键盘输入：先重开一局，验证 Enter 能提交 red。
+  await session.evaluate(`__hackti.submit('switch')`);
   await session.evaluate(`document.getElementById('term-input').focus()`);
   await session.send('Input.insertText', { text: 'red' });
   await session.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });

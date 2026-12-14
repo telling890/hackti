@@ -62,6 +62,7 @@ class World:
         self.captured_flags: set[str] = set()
         self.blue_trace = 0
         self.detection_bonus = 0
+        self.tutorial = False
         self.attacker = dict(scenario.get("attacker", {}))
         self.attacker_ip = str(self.attacker.get("ip", "203.0.113.77"))
         self.attacker_user = str(self.attacker.get("user", "kali"))

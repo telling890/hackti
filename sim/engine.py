@@ -135,7 +135,7 @@ class RangeEngine:
     def _ended(self) -> list[Line] | None:
         if self.world.flag_read:
             return [out("flag 已经拿到。输入 debrief 复盘，或 persona blue 切到防守方。", "ok")]
-        if self.world.detection >= 100:
+        if self.world.detection >= 100 and not self.world.tutorial:
             return [
                 out("蓝队已经封禁了你的来源 IP，行动暴露。输入 debrief 复盘。", "err"),
                 out("提示：扫描、爆破、上传都会让怀疑度上升；quiet 一点。", "hint"),

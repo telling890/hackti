@@ -70,6 +70,35 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.app.state, "duel")
         self.assertIn("口令已强制重置", "\n".join(line.text for line in self.app.lines))
 
+    def test_red_tutorial(self) -> None:
+        self.app.submit("tutorial red")
+        self.assertEqual(self.app.state, "tutorial")
+        for command in (
+            "nmap -sV 203.0.113.10",
+            "hydra -l admin -P rockyou.txt ssh://203.0.113.10",
+            "ssh admin@203.0.113.10",
+            "cat /var/www/html/flag.txt",
+            "cat /var/www/html/config.php",
+            'mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"',
+        ):
+            self.app.submit(command)
+        self.assertEqual(self.app.state, "tutorial_end")
+        self.assertTrue(self.app.lesson.completed)
+
+    def test_blue_tutorial(self) -> None:
+        self.app.submit("tutorial blue")
+        self.assertEqual(self.app.state, "tutorial")
+        for command in (
+            "alerts",
+            "iptables -A INPUT -s 203.0.113.77 -j DROP",
+            "reset ssh",
+            "patch upload",
+            "edr kill shell",
+            "trace",
+        ):
+            self.app.submit(command)
+        self.assertEqual(self.app.state, "tutorial_end")
+
     def test_abort_back_to_boot(self) -> None:
         self.app.submit("red")
         self.app.submit("abort")

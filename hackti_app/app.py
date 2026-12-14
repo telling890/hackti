@@ -18,6 +18,7 @@ import pygame
 import settings
 from hackti_app import text
 from hackti_app.duel import Duel
+from hackti_app.tutorial import Tutorial
 from sim.line import Line
 
 W, H = settings.SCREEN_WIDTH, settings.SCREEN_HEIGHT
@@ -45,6 +46,7 @@ STYLE = {
 }
 
 APP_HELP = {
+    "tutorial": "红队 / 蓝队教学",
     "red": "选红队：14 回合内拿两个 flag",
     "blue": "选蓝队：守住 14 回合",
     "status": "看对局状态",
@@ -65,6 +67,7 @@ class App:
         self.running = True
         self.state = "boot"  # boot / duel / end
         self.duel: Duel | None = None
+        self.lesson: Tutorial | None = None
         self.lines: list[Line] = []
         self.input = ""
         self.history: list[str] = []
@@ -78,6 +81,7 @@ class App:
     def _boot(self) -> None:
         self.state = "boot"
         self.duel = None
+        self.lesson = None
         self.lines = [
             Line("HACKTI // DUEL", "head"),
             Line("红蓝对抗 · 同一张网络 · 你 vs AI", "dim"),
@@ -86,7 +90,8 @@ class App:
             Line("RED   14 回合内拿齐 WEB-01 / DB-01 两个 flag", "out"),
             Line("BLUE  守住 14 回合，别让红队拿齐两个 flag", "out"),
             Line("", "out"),
-            Line("输入 red 或 blue 开始；help 看命令；quit 退出。", "hint"),
+            Line("第一次玩：输入 tutorial，跟着步骤走。", "hint"),
+            Line("直接开始：red 或 blue；help 看命令；quit 退出。", "hint"),
         ]
         self.scroll = 0
         self.input = ""
@@ -125,6 +130,13 @@ class App:
         self.scroll = 0
         self.input = ""
 
+    def _start_lesson(self, side: str) -> None:
+        self.lesson = Tutorial(side)
+        self.state = "tutorial"
+        self.lines = self.lesson.intro()
+        self.scroll = 0
+        self.input = ""
+
     def _finish(self) -> None:
         if self.duel is None:
             return
@@ -149,6 +161,10 @@ class App:
         self.scroll = 0
         if self.state == "boot":
             self._submit_boot(command)
+        elif self.state == "tutorial":
+            self._submit_tutorial(command)
+        elif self.state == "tutorial_end":
+            self._submit_tutorial_end(command)
         elif self.state == "end":
             self._submit_end(command)
         else:
@@ -163,6 +179,13 @@ class App:
         if name in ("red", "blue"):
             self._start_duel(name)
             return
+        if name == "tutorial":
+            args = command.split()[1:]
+            if args and args[0].lower() in ("red", "blue"):
+                self._start_lesson(args[0].lower())
+            else:
+                self.lines.append(Line("教程有两种：tutorial red（红队）/ tutorial blue（蓝队）", "hint"))
+            return
         if name in ("quit", "exit"):
             self.running = False
             return
@@ -174,7 +197,41 @@ class App:
             self.lines = []
             return
         self.lines.append(Line(f"hackti: command not found: {name}", "err"))
-        self.lines.append(Line("可用：red / blue / help / quit", "hint"))
+        self.lines.append(Line("可用：tutorial / red / blue / help / quit", "hint"))
+
+    def _submit_tutorial(self, command: str) -> None:
+        if self.lesson is None:
+            self._boot()
+            return
+        self._echo("tutorial>", command)
+        name = command.split()[0].lower()
+        if name in ("abort", "quit", "exit"):
+            self._boot()
+            return
+        if name == "clear":
+            self.lines = []
+            return
+        if name == "tutorial" and len(command.split()) > 1:
+            self._start_lesson(command.split()[1])
+            return
+        for line in self.lesson.command(command):
+            self.lines.append(line)
+        if self.lesson.completed:
+            self.state = "tutorial_end"
+
+    def _submit_tutorial_end(self, command: str) -> None:
+        self._echo("tutorial>", command)
+        name = command.split()[0].lower()
+        if name in ("quit", "exit"):
+            self.running = False
+            return
+        if name in ("red", "blue"):
+            self._start_duel(name)
+            return
+        if name in ("tutorial", "menu", "boot", "switch"):
+            self._boot()
+            return
+        self.lines.append(Line("教程已完成：red / blue 开始正式对局，或 tutorial 回教程。", "hint"))
 
     def _submit_duel(self, command: str) -> None:
         if self.duel is None:
@@ -315,6 +372,9 @@ class App:
         if " " in value:
             return
         pool = list(APP_HELP)
+        if self.lesson is not None and self.state == "tutorial":
+            pool += ["hint", "skip", "abort"]
+            pool += list(self.lesson.engine.handlers)
         if self.duel is not None and self.state == "duel":
             pool += list(self.duel.engine.handlers)
         matches = sorted({item for item in pool if item.startswith(value)})
@@ -322,6 +382,8 @@ class App:
             self.input = matches[0] + " "
 
     def _prompt(self) -> str:
+        if self.state in ("tutorial", "tutorial_end"):
+            return "tutorial>"
         if self.duel is None:
             return "hackti>"
         if self.duel.side == "blue":
@@ -350,7 +412,13 @@ class App:
         pygame.draw.line(self.screen, BORDER, (0, 64), (W, 64))
         self.screen.blit(text.font(22, True).render("HACKTI", True, ACCENT), (24, 14))
         self.screen.blit(text.font(10).render("RED / BLUE DUEL", True, FAINT), (26, 42))
-        if self.duel is not None:
+        if self.state in ("tutorial", "tutorial_end") and self.lesson is not None:
+            lesson = self.lesson
+            right = (
+                f"TUTORIAL · {lesson.side.upper()} · "
+                f"STEP {min(lesson.step_index + 1, len(lesson.steps))}/{len(lesson.steps)}"
+            )
+        elif self.duel is not None:
             d = self.duel
             right = (
                 f"{d.side.upper()} · R{d.round}/{d.max_rounds} · "
@@ -417,6 +485,37 @@ class App:
 
         self.screen.blit(label.render("MATCH", True, FAINT), (x, y))
         y += 18
+        if self.state in ("tutorial", "tutorial_end") and self.lesson is not None:
+            lesson = self.lesson
+            color = BLUE if lesson.side == "blue" else RED
+            self.screen.blit(body.render(f"TUTORIAL / {lesson.side.upper()}", True, color), (x, y))
+            y += 18
+            index = min(lesson.step_index, len(lesson.steps) - 1)
+            step = lesson.steps[index]
+            self.screen.blit(small.render(f"STEP {index + 1}/{len(lesson.steps)}", True, FAINT), (x, y))
+            y += 22
+            self.screen.blit(label.render("NOW", True, FAINT), (x, y))
+            y += 16
+            for row in text.wrap(step.title, body, width):
+                self.screen.blit(body.render(row, True, TEXT), (x, y))
+                y += 16
+            for row in text.wrap(step.instruction, small, width):
+                self.screen.blit(small.render(row, True, DIM), (x, y))
+                y += 14
+            y += 8
+            self.screen.blit(label.render("TIPS", True, FAINT), (x, y))
+            y += 16
+            for row in ("hint 看提示", "skip 跳过这一步", "abort 退出教程"):
+                self.screen.blit(small.render(f"· {row}", True, DIM), (x, y))
+                y += 14
+            y += 10
+            bar = pygame.Rect(x, y, width, 6)
+            pygame.draw.rect(self.screen, (18, 36, 26), bar)
+            ratio = (index + 1) / max(1, len(lesson.steps))
+            pygame.draw.rect(self.screen, ACCENT, (bar.x, bar.y, int(bar.width * ratio), 6))
+            y += 14
+            self.screen.blit(small.render("PROGRESS", True, FAINT), (x, y))
+            return
         if self.duel is None:
             self.screen.blit(body.render("未选边", True, DIM), (x, y))
             y += 26

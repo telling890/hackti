@@ -10,6 +10,20 @@
 
 ## 一局怎么打
 
+第一次玩，先输入 `tutorial`：
+
+```text
+hackti> tutorial
+教程有两种：tutorial red（红队）/ tutorial blue（蓝队）
+hackti> tutorial red
+STEP 1/6 · 侦察
+先看目标开放了什么。输入：nmap -sV 203.0.113.10
+```
+
+红队教程 6 步：侦察 → 弱口令 → 登录 → 拿 Web flag → 读配置 → 查库。
+蓝队教程 6 步：看告警 → 封 IP → 重置口令 → 修上传 → 杀 shell → 看证据。
+输入 `hint` 看提示，`skip` 跳过，`abort` 退出。
+
 ```text
 hackti> red
 SIDE RED // RED TEAM
@@ -53,6 +67,8 @@ analyst@soc:~$ trace
 没有任何按钮面板——全部命令操作。
 
 ![选边](design/realops/截图-HACKTI选边.png)
+
+![教程](design/realops/截图-HACKTI教程.png)
 
 ![红队对抗](design/realops/截图-HACKTI红队对抗.png)
 
@@ -102,10 +118,10 @@ py -3.10 -m http.server 8123
 ## 测试
 
 ```powershell
-py -3.10 -m pytest tests -q        # 33 passed
+py -3.10 -m pytest tests -q        # 39 passed
 cd web
 node tests/range.test.mjs          # 24/24
-node tools/browser-app.mjs         # 15/15（需要本机 Chrome/Edge）
+node tools/browser-app.mjs         # 19/19（需要本机 Chrome/Edge）
 ```
 
 ---

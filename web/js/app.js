@@ -32,6 +32,7 @@
   const topStatusEl = document.getElementById('top-status');
 
   const APP_COMMANDS = {
+    tutorial: '红队 / 蓝队教学',
     red: '选红队：14 回合内拿两个 flag',
     blue: '选蓝队：守住 14 回合',
     status: '看对局状态',
@@ -53,6 +54,7 @@
     constructor() {
       this.state = 'boot';
       this.duel = null;
+      this.lesson = null;
       this.history = [];
       this.historyIndex = 0;
       this.draft = '';
@@ -129,12 +131,14 @@
       this.print('RED   14 回合内拿齐 WEB-01 / DB-01 两个 flag', 'out');
       this.print('BLUE  守住 14 回合，别让红队拿齐两个 flag', 'out');
       this.print('');
-      this.print('输入 red 或 blue 开始；help 看命令；quit 退出。', 'hint');
+      this.print('第一次玩：输入 tutorial，跟着步骤走。', 'hint');
+      this.print('直接开始：red 或 blue；help 看命令；quit 退出。', 'hint');
       this.update();
       inputEl.focus();
     }
 
     start(side) {
+      this.lesson = null;
       this.duel = new ZDD.Duel(side);
       this.state = 'duel';
       this.clear();
@@ -162,6 +166,14 @@
       this.update();
     }
 
+    startTutorial(side) {
+      this.lesson = new ZDD.Tutorial(side);
+      this.state = 'tutorial';
+      this.clear();
+      this.printLines(this.lesson.intro());
+      this.update();
+    }
+
     finish() {
       const d = this.duel;
       if (!d || !d.winner) return;
@@ -181,6 +193,8 @@
       this.historyIndex = this.history.length;
       this.draft = '';
       if (this.state === 'boot') this.submitBoot(command);
+      else if (this.state === 'tutorial') this.submitTutorial(command);
+      else if (this.state === 'tutorial_end') this.submitTutorialEnd(command);
       else if (this.state === 'end') this.submitEnd(command);
       else this.submitDuel(command);
     }
@@ -190,6 +204,12 @@
       const [name] = command.split(/\s+/);
       if (name === 'red' || name === 'blue') {
         this.start(name);
+        return;
+      }
+      if (name === 'tutorial') {
+        const arg = command.split(/\s+/)[1];
+        if (arg === 'red' || arg === 'blue') this.startTutorial(arg);
+        else this.print('教程有两种：tutorial red（红队）/ tutorial blue（蓝队）', 'hint');
         return;
       }
       if (name === 'quit' || name === 'exit') {
@@ -206,6 +226,50 @@
       }
       this.print(`hackti: command not found: ${name}`, 'err');
       this.print('可用：red / blue / help / quit', 'hint');
+    }
+
+    submitTutorial(command) {
+      if (!this.lesson) {
+        this.boot();
+        return;
+      }
+      this.echo('tutorial>', command);
+      const [name, arg] = command.split(/\s+/);
+      if (['abort', 'quit', 'exit'].includes(name)) {
+        this.boot();
+        return;
+      }
+      if (name === 'clear') {
+        this.clear();
+        return;
+      }
+      if (name === 'tutorial' && arg) {
+        this.startTutorial(arg);
+        return;
+      }
+      const out = this.lesson.command(command);
+      this.printLines(out);
+      if (this.lesson.completed) this.state = 'tutorial_end';
+      this.update();
+    }
+
+    submitTutorialEnd(command) {
+      this.echo('tutorial>', command);
+      const [name] = command.split(/\s+/);
+      if (name === 'quit' || name === 'exit') {
+        this.print('这个页面可以关掉了。', 'dim');
+        return;
+      }
+      if (name === 'red' || name === 'blue') {
+        this.start(name);
+        return;
+      }
+      if (['tutorial', 'menu', 'boot', 'switch'].includes(name)) {
+        this.boot();
+        return;
+      }
+      this.print('教程已完成：red / blue 开始正式对局，或 tutorial 回教程。', 'hint');
+      this.update();
     }
 
     submitDuel(command) {
@@ -295,6 +359,7 @@
 
     // ----------------------------------------------------------------
     prompt() {
+      if (this.state === 'tutorial' || this.state === 'tutorial_end') return 'tutorial>';
       if (!this.duel) return 'hackti>';
       return this.duel.side === 'blue' ? 'analyst@soc:~$' : 'kali@atk:~$';
     }
@@ -308,13 +373,19 @@
       if (this.duel) {
         const d = this.duel;
         topStatusEl.textContent = `${d.side.toUpperCase()} · R${d.round}/${d.maxRounds} · FLAGS ${d.world.flagsCount}/${d.world.flagsTotal} · DET ${d.world.detection}%`;
+      } else if (this.lesson && (this.state === 'tutorial' || this.state === 'tutorial_end')) {
+        const l = this.lesson;
+        topStatusEl.textContent = `TUTORIAL · ${l.side.toUpperCase()} · STEP ${Math.min(l.stepIndex + 1, l.steps.length)}/${l.steps.length}`;
       } else {
         topStatusEl.textContent = 'SELECT SIDE';
       }
     }
 
     updateHint() {
-      if (this.state === 'duel' && this.duel) {
+      if ((this.state === 'tutorial' || this.state === 'tutorial_end') && this.lesson) {
+        const l = this.lesson;
+        hintEl.textContent = `TUTORIAL ${l.side.toUpperCase()} · STEP ${Math.min(l.stepIndex + 1, l.steps.length)}/${l.steps.length} · hint 提示 · skip 跳过`;
+      } else if (this.state === 'duel' && this.duel) {
         const d = this.duel;
         hintEl.textContent = `${d.side.toUpperCase()} · 回合 ${Math.min(d.round, d.maxRounds)}/${d.maxRounds} · flags ${d.world.flagsCount}/${d.world.flagsTotal} · help 看命令`;
       } else if (this.state === 'end') {
@@ -325,6 +396,26 @@
     }
 
     renderHud() {
+      if (this.lesson && (this.state === 'tutorial' || this.state === 'tutorial_end')) {
+        const lesson = this.lesson;
+        const index = Math.min(lesson.stepIndex, lesson.steps.length - 1);
+        const step = lesson.steps[index];
+        const color = lesson.side === 'blue' ? 'var(--blue)' : 'var(--red)';
+        hudEl.innerHTML = `
+          <h2 style="color:${color}">TUTORIAL / ${lesson.side.toUpperCase()}</h2>
+          <div class="hud-sub">STEP ${index + 1}/${lesson.steps.length}</div>
+          <div class="hud-label">NOW</div>
+          <div class="hud-line host">${esc(step.title)}</div>
+          <div class="hud-line">${esc(step.instruction)}</div>
+          <div class="hud-label">TIPS</div>
+          <div class="hud-line">· hint 看提示</div>
+          <div class="hud-line">· skip 跳过这一步</div>
+          <div class="hud-line">· abort 退出教程</div>
+          <div class="detection-bar"><i style="width:${Math.round(((index + 1) / lesson.steps.length) * 100)}%"></i></div>
+          <div class="detection-text">PROGRESS</div>
+        `;
+        return;
+      }
       if (!this.duel) {
         hudEl.innerHTML = `
           <h2>DUEL</h2>
@@ -404,7 +495,7 @@
       }
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (this.state === 'duel') {
+        if (this.state === 'duel' || this.state === 'tutorial') {
           inputEl.value = '';
           this.boot();
           this.update();
@@ -431,6 +522,7 @@
       const value = inputEl.value;
       if (!value || value.includes(' ')) return;
       let pool = Object.keys(APP_COMMANDS);
+      if (this.lesson && this.state === 'tutorial') pool = pool.concat(['hint', 'skip', 'abort'], Object.keys(this.lesson.engine.handlers));
       if (this.state === 'duel' && this.duel) pool = pool.concat(Object.keys(this.duel.engine.handlers));
       const match = Array.from(new Set(pool)).sort().find((item) => item.startsWith(value) && item !== value);
       if (match) inputEl.value = `${match} `;

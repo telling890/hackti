@@ -14,6 +14,16 @@ py -3.10 -m http.server 8123
 
 ## 对抗
 
+先走一遍教学关：
+
+```text
+tutorial red
+```
+
+红队 6 步：侦察 → 弱口令 → 登录 → Web flag → 配置 → 数据库。
+蓝队用 `tutorial blue`：告警 → 封 IP → 重置口令 → 修上传 → 杀 shell → trace。
+`hint` 提示，`skip` 跳过，`abort` 退出。
+
 ```text
 red
 nmap -sV 203.0.113.10
