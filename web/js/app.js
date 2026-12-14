@@ -33,6 +33,7 @@
 
   const APP_COMMANDS = {
     tutorial: '红队 / 蓝队教学',
+    guide: '详细手册：终端 / 红队 / 蓝队 / FAQ',
     red: '选红队：14 回合内拿两个 flag',
     blue: '选蓝队：守住 14 回合',
     status: '看对局状态',
@@ -55,6 +56,7 @@
       this.state = 'boot';
       this.duel = null;
       this.lesson = null;
+      this.guidePage = 0;
       this.history = [];
       this.historyIndex = 0;
       this.draft = '';
@@ -132,6 +134,7 @@
       this.print('BLUE  守住 14 回合，别让红队拿齐两个 flag', 'out');
       this.print('');
       this.print('第一次玩：输入 tutorial，跟着步骤走。', 'hint');
+      this.print('想看完整说明：输入 guide，翻页看红队/蓝队/FAQ。', 'hint');
       this.print('直接开始：red 或 blue；help 看命令；quit 退出。', 'hint');
       this.update();
       inputEl.focus();
@@ -174,6 +177,33 @@
       this.update();
     }
 
+    startGuide(page) {
+      const pages = ZDD.MANUAL_PAGES || [];
+      this.guidePage = Math.max(0, Math.min(pages.length - 1, Number(page) || 0));
+      this.state = 'guide';
+      this.clear();
+      this.printLines(this.guideLines());
+      this.update();
+    }
+
+    guideLines() {
+      const pages = ZDD.MANUAL_PAGES || [];
+      const page = pages[this.guidePage];
+      const out = [
+        { text: `GUIDE ${this.guidePage + 1}/${pages.length} · ${page.title}`, style: 'head' },
+        { text: '', style: 'out' },
+      ];
+      for (const row of page.body) {
+        if (row.startsWith('## ')) out.push({ text: row.slice(3), style: 'head' });
+        else if (row.startsWith('# ')) out.push({ text: row.slice(2), style: 'head' });
+        else if (row.startsWith('- ')) out.push({ text: row, style: 'dim' });
+        else out.push({ text: row, style: 'out' });
+      }
+      out.push({ text: '', style: 'out' });
+      out.push({ text: 'next / prev 翻页；guide <n> 跳页；abort 退出手册。', style: 'hint' });
+      return out;
+    }
+
     finish() {
       const d = this.duel;
       if (!d || !d.winner) return;
@@ -195,6 +225,7 @@
       if (this.state === 'boot') this.submitBoot(command);
       else if (this.state === 'tutorial') this.submitTutorial(command);
       else if (this.state === 'tutorial_end') this.submitTutorialEnd(command);
+      else if (this.state === 'guide') this.submitGuide(command);
       else if (this.state === 'end') this.submitEnd(command);
       else this.submitDuel(command);
     }
@@ -212,6 +243,11 @@
         else this.print('教程有两种：tutorial red（红队）/ tutorial blue（蓝队）', 'hint');
         return;
       }
+      if (name === 'guide' || name === 'manual') {
+        const arg = command.split(/\s+/)[1];
+        this.startGuide(arg && /^\d+$/.test(arg) ? Number(arg) - 1 : 0);
+        return;
+      }
       if (name === 'quit' || name === 'exit') {
         this.print('这个页面可以关掉了。', 'dim');
         return;
@@ -225,7 +261,37 @@
         return;
       }
       this.print(`hackti: command not found: ${name}`, 'err');
-      this.print('可用：red / blue / help / quit', 'hint');
+      this.print('可用：tutorial / guide / red / blue / help / quit', 'hint');
+    }
+
+    submitGuide(command) {
+      this.echo('guide>', command);
+      const [name, arg] = command.split(/\s+/);
+      if (['abort', 'quit', 'exit'].includes(name)) {
+        this.boot();
+        return;
+      }
+      if (name === 'next' || name === 'n') {
+        this.startGuide(this.guidePage + 1);
+        return;
+      }
+      if (name === 'prev' || name === 'p' || name === 'back') {
+        this.startGuide(this.guidePage - 1);
+        return;
+      }
+      if ((name === 'guide' || name === 'manual') && arg && /^\d+$/.test(arg)) {
+        this.startGuide(Number(arg) - 1);
+        return;
+      }
+      if (name === 'red' || name === 'blue') {
+        this.start(name);
+        return;
+      }
+      if (name === 'clear') {
+        this.clear();
+        return;
+      }
+      this.print('手册里用 next / prev 翻页，guide <n> 跳页，abort 退出。', 'hint');
     }
 
     submitTutorial(command) {
@@ -359,6 +425,7 @@
 
     // ----------------------------------------------------------------
     prompt() {
+      if (this.state === 'guide') return 'guide>';
       if (this.state === 'tutorial' || this.state === 'tutorial_end') return 'tutorial>';
       if (!this.duel) return 'hackti>';
       return this.duel.side === 'blue' ? 'analyst@soc:~$' : 'kali@atk:~$';
@@ -373,6 +440,8 @@
       if (this.duel) {
         const d = this.duel;
         topStatusEl.textContent = `${d.side.toUpperCase()} · R${d.round}/${d.maxRounds} · FLAGS ${d.world.flagsCount}/${d.world.flagsTotal} · DET ${d.world.detection}%`;
+      } else if (this.state === 'guide') {
+        topStatusEl.textContent = `GUIDE · ${this.guidePage + 1}/${(ZDD.MANUAL_PAGES || []).length}`;
       } else if (this.lesson && (this.state === 'tutorial' || this.state === 'tutorial_end')) {
         const l = this.lesson;
         topStatusEl.textContent = `TUTORIAL · ${l.side.toUpperCase()} · STEP ${Math.min(l.stepIndex + 1, l.steps.length)}/${l.steps.length}`;
@@ -385,6 +454,8 @@
       if ((this.state === 'tutorial' || this.state === 'tutorial_end') && this.lesson) {
         const l = this.lesson;
         hintEl.textContent = `TUTORIAL ${l.side.toUpperCase()} · STEP ${Math.min(l.stepIndex + 1, l.steps.length)}/${l.steps.length} · hint 提示 · skip 跳过`;
+      } else if (this.state === 'guide') {
+        hintEl.textContent = `GUIDE · PAGE ${this.guidePage + 1}/${(ZDD.MANUAL_PAGES || []).length} · next / prev 翻页`;
       } else if (this.state === 'duel' && this.duel) {
         const d = this.duel;
         hintEl.textContent = `${d.side.toUpperCase()} · 回合 ${Math.min(d.round, d.maxRounds)}/${d.maxRounds} · flags ${d.world.flagsCount}/${d.world.flagsTotal} · help 看命令`;
@@ -396,6 +467,22 @@
     }
 
     renderHud() {
+      if (this.state === 'guide') {
+        const pages = ZDD.MANUAL_PAGES || [];
+        const page = pages[this.guidePage];
+        hudEl.innerHTML = `
+          <h2>GUIDE</h2>
+          <div class="hud-sub">PAGE ${this.guidePage + 1}/${pages.length}</div>
+          <div class="hud-label">TITLE</div>
+          <div class="hud-line host">${esc(page.title)}</div>
+          <div class="hud-label">NAV</div>
+          <div class="hud-line">· next 下一页</div>
+          <div class="hud-line">· prev 上一页</div>
+          <div class="hud-line">· guide &lt;n&gt; 跳页</div>
+          <div class="hud-line">· abort 退出</div>
+        `;
+        return;
+      }
       if (this.lesson && (this.state === 'tutorial' || this.state === 'tutorial_end')) {
         const lesson = this.lesson;
         const index = Math.min(lesson.stepIndex, lesson.steps.length - 1);
@@ -495,7 +582,7 @@
       }
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (this.state === 'duel' || this.state === 'tutorial') {
+        if (this.state === 'duel' || this.state === 'tutorial' || this.state === 'guide') {
           inputEl.value = '';
           this.boot();
           this.update();
@@ -522,6 +609,7 @@
       const value = inputEl.value;
       if (!value || value.includes(' ')) return;
       let pool = Object.keys(APP_COMMANDS);
+      if (this.state === 'guide') pool = pool.concat(['next', 'prev', 'abort', 'red', 'blue']);
       if (this.lesson && this.state === 'tutorial') pool = pool.concat(['hint', 'skip', 'abort'], Object.keys(this.lesson.engine.handlers));
       if (this.state === 'duel' && this.duel) pool = pool.concat(Object.keys(this.duel.engine.handlers));
       const match = Array.from(new Set(pool)).sort().find((item) => item.startsWith(value) && item !== value);

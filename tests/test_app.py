@@ -99,6 +99,17 @@ class AppTest(unittest.TestCase):
             self.app.submit(command)
         self.assertEqual(self.app.state, "tutorial_end")
 
+    def test_guide_pages(self) -> None:
+        self.app.submit("guide")
+        self.assertEqual(self.app.state, "guide")
+        self.assertIn("先读我", "\n".join(line.text for line in self.app.lines))
+        self.app.submit("next")
+        self.assertEqual(self.app.guide_page, 1)
+        self.app.submit("guide 4")
+        self.assertEqual(self.app.guide_page, 3)
+        self.app.submit("abort")
+        self.assertEqual(self.app.state, "boot")
+
     def test_abort_back_to_boot(self) -> None:
         self.app.submit("red")
         self.app.submit("abort")

@@ -9,6 +9,19 @@ try {
   const boot = await session.evaluate(`document.getElementById('term-screen').textContent`);
   session.check('启动页包含红蓝两边', boot.includes('RED') && boot.includes('BLUE') && boot.includes('14 回合'));
 
+  // 详细手册：真实键盘输入 guide，翻页后退出。
+  await session.evaluate(`document.getElementById('term-input').focus()`);
+  await session.send('Input.insertText', { text: 'guide' });
+  await session.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await session.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await sleep(150);
+  session.check('手册可以打开', await session.evaluate(`__hackti.state === 'guide'`));
+  session.check('手册第一页内容', (await session.evaluate(`document.getElementById('term-screen').textContent`)).includes('先读我'));
+  await session.evaluate(`__hackti.submit('next')`);
+  session.check('手册可以翻页', await session.evaluate(`__hackti.guidePage === 1`));
+  await session.evaluate(`__hackti.submit('abort')`);
+  session.check('手册可以退出', await session.evaluate(`__hackti.state === 'boot'`));
+
   // 教程：真实键盘输入 tutorial blue，按步骤走完。
   await session.evaluate(`document.getElementById('term-input').focus()`);
   await session.send('Input.insertText', { text: 'tutorial blue' });

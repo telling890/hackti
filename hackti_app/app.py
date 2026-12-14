@@ -17,6 +17,7 @@ import pygame
 
 import settings
 from hackti_app import text
+from hackti_app import manual
 from hackti_app.duel import Duel
 from hackti_app.tutorial import Tutorial
 from sim.line import Line
@@ -47,6 +48,7 @@ STYLE = {
 
 APP_HELP = {
     "tutorial": "红队 / 蓝队教学",
+    "guide": "详细手册：终端 / 红队 / 蓝队 / FAQ",
     "red": "选红队：14 回合内拿两个 flag",
     "blue": "选蓝队：守住 14 回合",
     "status": "看对局状态",
@@ -68,6 +70,7 @@ class App:
         self.state = "boot"  # boot / duel / end
         self.duel: Duel | None = None
         self.lesson: Tutorial | None = None
+        self.guide_page = 0
         self.lines: list[Line] = []
         self.input = ""
         self.history: list[str] = []
@@ -82,6 +85,7 @@ class App:
         self.state = "boot"
         self.duel = None
         self.lesson = None
+        self.guide_page = 0
         self.lines = [
             Line("HACKTI // DUEL", "head"),
             Line("红蓝对抗 · 同一张网络 · 你 vs AI", "dim"),
@@ -91,6 +95,7 @@ class App:
             Line("BLUE  守住 14 回合，别让红队拿齐两个 flag", "out"),
             Line("", "out"),
             Line("第一次玩：输入 tutorial，跟着步骤走。", "hint"),
+            Line("想看完整说明：输入 guide，翻页看红队/蓝队/FAQ。", "hint"),
             Line("直接开始：red 或 blue；help 看命令；quit 退出。", "hint"),
         ]
         self.scroll = 0
@@ -137,6 +142,13 @@ class App:
         self.scroll = 0
         self.input = ""
 
+    def _start_guide(self, page: int = 0) -> None:
+        self.state = "guide"
+        self.guide_page = max(0, min(len(manual.PAGES) - 1, int(page)))
+        self.lines = manual.lines(self.guide_page)
+        self.scroll = 0
+        self.input = ""
+
     def _finish(self) -> None:
         if self.duel is None:
             return
@@ -165,6 +177,8 @@ class App:
             self._submit_tutorial(command)
         elif self.state == "tutorial_end":
             self._submit_tutorial_end(command)
+        elif self.state == "guide":
+            self._submit_guide(command)
         elif self.state == "end":
             self._submit_end(command)
         else:
@@ -186,6 +200,10 @@ class App:
             else:
                 self.lines.append(Line("教程有两种：tutorial red（红队）/ tutorial blue（蓝队）", "hint"))
             return
+        if name in ("guide", "manual"):
+            args = command.split()[1:]
+            self._start_guide(int(args[0]) - 1 if args and args[0].isdigit() else 0)
+            return
         if name in ("quit", "exit"):
             self.running = False
             return
@@ -197,7 +215,32 @@ class App:
             self.lines = []
             return
         self.lines.append(Line(f"hackti: command not found: {name}", "err"))
-        self.lines.append(Line("可用：tutorial / red / blue / help / quit", "hint"))
+        self.lines.append(Line("可用：tutorial / guide / red / blue / help / quit", "hint"))
+
+    def _submit_guide(self, command: str) -> None:
+        self._echo("guide>", command)
+        parts = command.split()
+        name = parts[0].lower() if parts else ""
+        args = parts[1:]
+        if name in ("abort", "quit", "exit"):
+            self._boot()
+            return
+        if name in ("next", "n"):
+            self._start_guide(min(len(manual.PAGES) - 1, self.guide_page + 1))
+            return
+        if name in ("prev", "p", "back"):
+            self._start_guide(max(0, self.guide_page - 1))
+            return
+        if name in ("guide", "manual"):
+            self._start_guide(int(args[0]) - 1 if args and args[0].isdigit() else self.guide_page)
+            return
+        if name in ("red", "blue"):
+            self._start_duel(name)
+            return
+        if name == "clear":
+            self.lines = []
+            return
+        self.lines.append(Line("手册里用 next / prev 翻页，guide <n> 跳页，abort 退出。", "hint"))
 
     def _submit_tutorial(self, command: str) -> None:
         if self.lesson is None:
@@ -383,6 +426,8 @@ class App:
         if " " in value:
             return
         pool = list(APP_HELP)
+        if self.state == "guide":
+            pool += ["next", "prev", "abort", "red", "blue"]
         if self.lesson is not None and self.state == "tutorial":
             pool += ["hint", "skip", "abort"]
             pool += list(self.lesson.engine.handlers)
@@ -393,6 +438,8 @@ class App:
             self.input = matches[0] + " "
 
     def _prompt(self) -> str:
+        if self.state == "guide":
+            return "guide>"
         if self.state in ("tutorial", "tutorial_end"):
             return "tutorial>"
         if self.duel is None:
@@ -423,7 +470,9 @@ class App:
         pygame.draw.line(self.screen, BORDER, (0, 64), (W, 64))
         self.screen.blit(text.font(22, True).render("HACKTI", True, ACCENT), (24, 14))
         self.screen.blit(text.font(10).render("RED / BLUE DUEL", True, FAINT), (26, 42))
-        if self.state in ("tutorial", "tutorial_end") and self.lesson is not None:
+        if self.state == "guide":
+            right = f"GUIDE · {self.guide_page + 1}/{len(manual.PAGES)}"
+        elif self.state in ("tutorial", "tutorial_end") and self.lesson is not None:
             lesson = self.lesson
             right = (
                 f"TUTORIAL · {lesson.side.upper()} · "
@@ -496,6 +545,24 @@ class App:
 
         self.screen.blit(label.render("MATCH", True, FAINT), (x, y))
         y += 18
+        if self.state == "guide":
+            page = manual.PAGES[self.guide_page]
+            self.screen.blit(body.render("GUIDE", True, ACCENT), (x, y))
+            y += 18
+            self.screen.blit(small.render(f"PAGE {self.guide_page + 1}/{len(manual.PAGES)}", True, FAINT), (x, y))
+            y += 22
+            self.screen.blit(label.render("TITLE", True, FAINT), (x, y))
+            y += 16
+            for row in text.wrap(page.title, body, width):
+                self.screen.blit(body.render(row, True, TEXT), (x, y))
+                y += 16
+            y += 10
+            self.screen.blit(label.render("NAV", True, FAINT), (x, y))
+            y += 16
+            for row in ("next 下一页", "prev 上一页", "guide <n> 跳页", "abort 退出"):
+                self.screen.blit(small.render(f"· {row}", True, DIM), (x, y))
+                y += 14
+            return
         if self.state in ("tutorial", "tutorial_end") and self.lesson is not None:
             lesson = self.lesson
             color = BLUE if lesson.side == "blue" else RED

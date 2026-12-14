@@ -6,6 +6,8 @@
 
 > 所有目标、账号、漏洞均为虚构；不连接任何真实网络，不包含真实恶意代码。
 
+**详细图文教程：** [docs/guide.html](docs/guide.html)
+
 ---
 
 ## 一局怎么打
@@ -70,6 +72,8 @@ analyst@soc:~$ trace
 
 ![教程](design/realops/截图-HACKTI教程.png)
 
+![内置手册](design/realops/截图-HACKTI手册.png)
+
 ![红队对抗](design/realops/截图-HACKTI红队对抗.png)
 
 ![蓝队对抗](design/realops/截图-HACKTI蓝队对抗.png)
@@ -118,10 +122,10 @@ py -3.10 -m http.server 8123
 ## 测试
 
 ```powershell
-py -3.10 -m pytest tests -q        # 39 passed
+py -3.10 -m pytest tests -q        # 40 passed
 cd web
 node tests/range.test.mjs          # 24/24
-node tools/browser-app.mjs         # 19/19（需要本机 Chrome/Edge）
+node tools/browser-app.mjs         # 23/23（需要本机 Chrome/Edge）
 ```
 
 ---

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>HACKTI 详细教程</title>
+  <style>
+    :root {
+      --bg: #050806; --panel: #08110d; --border: #1b3a2a;
+      --text: #d9ffe7; --dim: #8fb9a1; --faint: #5b7d68;
+      --accent: #3dff8b; --amber: #ffd166; --red: #ff5d6c; --blue: #5cc8ff;
+      --mono: "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; color: var(--text); font: 15px/1.8 var(--mono);
+      background: radial-gradient(900px 500px at 10% -10%, rgba(61,255,139,.09), transparent 60%), var(--bg);
+    }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 0 24px 60px; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--border); }
+    .brand b { color: var(--accent); letter-spacing: .14em; font-size: 22px; }
+    nav a { color: var(--accent); margin-left: 16px; text-decoration: none; font-size: 13px; }
+    h1 { font-size: clamp(34px, 6vw, 54px); line-height: 1.1; margin: 44px 0 8px; }
+    h1 span { color: var(--accent); }
+    .lead { color: var(--dim); }
+    h2 { margin-top: 42px; padding-bottom: 8px; border-bottom: 1px solid var(--border); color: var(--accent); font-size: 22px; }
+    h3 { margin-top: 26px; color: var(--text); font-size: 16px; }
+    p, li { color: var(--dim); }
+    strong { color: var(--text); }
+    code { background: #0b1812; border: 1px solid var(--border); padding: 1px 5px; border-radius: 3px; color: var(--text); }
+    pre { background: #040906; border: 1px solid var(--border); padding: 14px 16px; overflow-x: auto; border-radius: 4px; }
+    pre code { border: 0; background: none; padding: 0; color: var(--text); }
+    .note { border-left: 3px solid var(--amber); background: rgba(255,209,102,.05); padding: 10px 14px; color: var(--dim); }
+    .red { color: var(--red); } .blue { color: var(--blue); }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { color: var(--faint); font-weight: normal; }
+    td { color: var(--dim); }
+    .toc { border: 1px solid var(--border); padding: 14px 18px; margin: 24px 0; }
+    .toc a { color: var(--accent); text-decoration: none; }
+    footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--border); color: var(--faint); font-size: 12px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><b>HACKTI</b></div>
+    <nav>
+      <a href="index.html">主页</a>
+      <a href="play/">开始游戏</a>
+      <a href="https://github.com/telling890/hackti">GitHub</a>
+    </nav>
+  </header>
+
+  <h1>HACKTI 详细教程<span>_</span></h1>
+  <p class="lead">从“怎么输入”到“红队怎么打、蓝队怎么守”，以及常见报错。第一次玩建议先读第 2、3、4 节。</p>
+
+  <div class="toc">
+    <strong>目录</strong><br>
+    <a href="#goal">1. 目标与胜负</a> ·
+    <a href="#ui">2. 界面与终端</a> ·
+    <a href="#red">3. 红队流程</a> ·
+    <a href="#blue">4. 蓝队流程</a> ·
+    <a href="#ai">5. AI 与怀疑度</a> ·
+    <a href="#walk">6. 一局示例</a> ·
+    <a href="#faq">7. 常见问题</a>
+  </div>
+
+  <h2 id="goal">1. 目标与胜负</h2>
+  <p>你选一边，和 AI 在同一张模拟网络上打一局，<strong>14 回合</strong>分胜负。所有目标、账号、漏洞均为虚构。</p>
+  <table>
+    <tr><th></th><th>红队</th><th>蓝队</th></tr>
+    <tr><td>目标</td><td>拿齐两个 flag</td><td>守住 14 回合</td></tr>
+    <tr><td>flag 1</td><td>WEB-01 <code>/var/www/html/flag.txt</code></td><td>别让红队读到</td></tr>
+    <tr><td>flag 2</td><td>DB-01 <code>prod.secrets</code></td><td>别让红队查库</td></tr>
+    <tr><td>输</td><td>怀疑度到 100%，或回合耗尽没拿齐</td><td>红队拿齐两个 flag</td></tr>
+    <tr><td>赢</td><td>拿齐两个 flag</td><td>撑到回合耗尽，或红队怀疑度 100%</td></tr>
+  </table>
+  <div class="note">游戏里输入 <code>tutorial red</code> 或 <code>tutorial blue</code> 进入 7 步教学；输入 <code>guide</code> 打开内置手册。</div>
+
+  <h2 id="ui">2. 界面与终端</h2>
+  <p>左边是终端，右边是 HUD：目标、两个 flag、怀疑度、蓝队溯源、AI 最近动作、主机列表。没有按钮，所有操作都是命令。</p>
+  <pre><code>kali@atk:~$ nmap -sV 203.0.113.10
+analyst@soc:~$ alerts
+admin@WEB-01:~$ cat /var/www/html/flag.txt</code></pre>
+  <h3>输入与快捷键</h3>
+  <ul>
+    <li>输入命令，按 <strong>Enter</strong> 执行。</li>
+    <li><strong>↑ / ↓</strong> 翻命令历史；<strong>Tab</strong> 补全；<strong>Ctrl+L</strong> 清屏。</li>
+    <li><strong>Esc</strong> 退出当前对局 / 教程。</li>
+    <li><code>help</code> 看当前阵营命令；<code>status</code> 看回合、flag、怀疑度；<code>map</code> 看网络。</li>
+  </ul>
+  <h3>哪些命令不消耗回合</h3>
+  <p><code>help</code>、<code>status</code>、<code>map</code>、<code>guide</code>、<code>hint</code> 不推进回合；<code>nmap</code>、<code>hydra</code>、<code>ssh</code>、<code>iptables</code>、<code>patch</code> 等动作会。</p>
+  <h3>终端颜色</h3>
+  <p>绿色是正常/成功，黄色是警告，红色是错误，暗色是提示。看到 <code>filtered</code>、<code>timeout</code>、<code>403</code>、<code>404</code> 时先看第 7 节。</p>
+
+  <h2 id="red">3. 红队流程</h2>
+  <p>目标：快，但别把怀疑度打满。</p>
+  <h3>3.1 侦察</h3>
+  <pre><code>nmap -sV 203.0.113.10</code></pre>
+  <p>预期看到 22/SSH 和 80/HTTP。扫描会产生“端口扫描”告警，蓝队 AI 可能封你的 IP。</p>
+  <h3>3.2 两条入口</h3>
+  <p><strong>Web 上传路：</strong></p>
+  <pre><code>gobuster dir -u http://203.0.113.10 -w common.txt
+curl -F "file=@shell.php" http://203.0.113.10/upload.php
+curl "http://203.0.113.10/uploads/shell.php?cmd=id"</code></pre>
+  <p><strong>SSH 弱口令路：</strong></p>
+  <pre><code>hydra -l admin -P rockyou.txt ssh://203.0.113.10
+ssh admin@203.0.113.10</code></pre>
+  <p><code>hydra</code> 只打弱口令字典；如果蓝队重置成强口令，它会返回 <code>0 valid passwords</code>，这时改走 Web 上传点。</p>
+  <h3>3.3 拿两个 flag</h3>
+  <pre><code>cat /var/www/html/flag.txt
+cat /var/www/html/config.php
+mysql -h 10.0.1.30 -u dbadmin -p S3cretDb! -e "select * from secrets"</code></pre>
+  <p>第二个 flag 在数据库里；数据库不在公网，必须已经站在 WEB-01 上。HUD 的 FLAGS 到 2/2 就赢。</p>
+  <h3>3.4 被拦住怎么办</h3>
+  <ul>
+    <li><strong>nmap 全 filtered / 连接超时：</strong>IP 被封，输入 <code>proxy rotate</code>。清掉防火墙，但怀疑度 +12。</li>
+    <li><strong>upload.php 403：</strong>蓝队打了 WAF 或补丁，改走 SSH。</li>
+    <li><strong>SSH 口令被重置：</strong>hydra 打不出强口令，改走上传点。</li>
+    <li><strong>shell 返回 404：</strong>EDR 杀了 shell；如果上传点没补，重新上传。</li>
+  </ul>
+
+  <h2 id="blue">4. 蓝队流程</h2>
+  <p>目标：拖到 14 回合；先堵“拿凭据”和“落地 shell”，再谈封 IP。</p>
+  <h3>4.1 先取证</h3>
+  <pre><code>alerts
+sensors
+netflow
+http-log
+auth-log
+edr
+trace</code></pre>
+  <p><code>trace</code> 会显示这一回合防守方能看到什么，并给蓝队溯源 +8%。溯源不是胜负条件，别为了刷它漏掉真正的攻击。</p>
+  <h3>4.2 再控制</h3>
+  <pre><code>iptables -A INPUT -s 203.0.113.77 -j DROP
+waf block /upload.php</code></pre>
+  <p>封 IP 只挡这个出口；红队 AI 会 <code>proxy rotate</code> 换 IP。WAF 只拦路径，不删除已经落地的 shell。</p>
+  <h3>4.3 最后根治</h3>
+  <pre><code>patch upload
+reset ssh
+reset db
+edr kill shell</code></pre>
+  <table>
+    <tr><th>动作</th><th>作用</th><th>边界</th></tr>
+    <tr><td><code>patch upload</code></td><td>扩展名白名单 + 禁止 PHP 执行</td><td>不删除已经落地的 shell</td></tr>
+    <tr><td><code>reset ssh</code></td><td>强制换 admin 口令</td><td>不踢掉已建立的 shell</td></tr>
+    <tr><td><code>reset db</code></td><td>轮换数据库账号</td><td>不能收回已经读走的数据</td></tr>
+    <tr><td><code>edr kill shell</code></td><td>杀掉 Web 进程派生的 shell</td><td>攻击者可能重新上传</td></tr>
+  </table>
+
+  <h2 id="ai">5. 对手 AI 与怀疑度</h2>
+  <h3>蓝队 AI（你当红队）</h3>
+  <ul>
+    <li>只看告警：扫描 → 封 IP（4 回合冷却）；上传 → 打补丁；webshell → EDR；多次登录失败 → 重置 SSH；查库 → 轮换数据库。</li>
+    <li>没告警时提高日志权重，慢慢加怀疑度。</li>
+  </ul>
+  <h3>红队 AI（你当蓝队）</h3>
+  <ul>
+    <li>侦察 → 爆破 → SSH → 读 Web flag → 读配置 → 查库。</li>
+    <li>被封锁会 <code>proxy rotate</code>；口令被重置会重新爆破，但强口令进不了字典。</li>
+  </ul>
+  <h3>怀疑度</h3>
+  <p>每条告警约 +18，每个动作约 +3（超过 2 个后），<code>proxy rotate</code> +12。到 100% 红队判负。红队要少做无效扫描；蓝队要逼红队多做动作。</p>
+
+  <h2 id="walk">6. 一局示例：红队 7 回合</h2>
+  <table>
+    <tr><th>回合</th><th>命令</th><th>结果</th></tr>
+    <tr><td>1</td><td><code>nmap -sV 203.0.113.10</code></td><td>22/80 开放；蓝队 AI 封 IP</td></tr>
+    <tr><td>2</td><td><code>proxy rotate</code></td><td>清掉封禁；怀疑度 +12</td></tr>
+    <tr><td>3</td><td><code>hydra -l admin -P rockyou.txt ssh://203.0.113.10</code></td><td>拿到弱口令</td></tr>
+    <tr><td>4</td><td><code>ssh admin@203.0.113.10</code></td><td>进入 WEB-01</td></tr>
+    <tr><td>5</td><td><code>cat /var/www/html/flag.txt</code></td><td>flag 1/2</td></tr>
+    <tr><td>6</td><td><code>cat /var/www/html/config.php</code></td><td>拿到 dbadmin / S3cretDb!</td></tr>
+    <tr><td>7</td><td><code>mysql ... -e "select * from secrets"</code></td><td>flag 2/2，红队胜</td></tr>
+  </table>
+  <p>蓝队示例：<code>alerts</code> → <code>reset ssh</code> → <code>iptables ... DROP</code> → <code>patch upload</code> → <code>edr kill shell</code> → <code>trace</code>，然后反复封 IP / 换口令拖到 14 回合。</p>
+
+  <h2 id="faq">7. 常见问题</h2>
+  <h3>打不了字</h3>
+  <p>先鼠标点一下游戏窗口，再输入。桌面版还不行，运行 <code>启动 HACKTI (调试).bat</code>，看控制台或 <code>saves/error.log</code>。</p>
+  <h3>nmap 全是 filtered / 连接超时</h3>
+  <p>IP 被防火墙封了，红队输入 <code>proxy rotate</code>。</p>
+  <h3>hydra 返回 0 valid passwords</h3>
+  <p>口令已经被蓝队重置成强口令，字典打不出来；改走 Web 上传点。</p>
+  <h3>mysql 报 No route to host</h3>
+  <p>数据库不在公网；先 <code>ssh</code> 到 WEB-01，再在 WEB 上查库。</p>
+  <h3>mysql 报 Access denied</h3>
+  <p>配置里的密码过期了；重新 <code>cat /var/www/html/config.php</code>，如果还被轮换，说明蓝队已经改库。</p>
+  <h3>upload.php 403 / shell 404</h3>
+  <p>403：WAF 或补丁，改走 SSH。404：shell 被 EDR 杀了，重新上传或换路。</p>
+  <h3>FLAGS 只有 1/2</h3>
+  <p>两个 flag 都要拿：Web 的 <code>flag.txt</code> + DB 的 <code>secrets</code>。</p>
+  <h3>回合不够</h3>
+  <p>少做无效扫描；<code>status</code> 看剩余回合；蓝队拖时间就是优势。</p>
+
+  <footer>
+    HACKTI · 红蓝对抗 · 所有目标与账号均为虚构 · 不连接真实网络
+  </footer>
+</div>
+</body>
+</html>
