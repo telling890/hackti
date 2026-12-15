@@ -139,7 +139,7 @@ py -3.10 -m http.server 8123
 ## 测试
 
 ```powershell
-py -3.10 -m pytest tests -q        # 49 passed
+py -3.10 -m pytest tests -q        # 50 passed
 cd web
 node tests/range.test.mjs          # 27/27
 node tests/career.test.mjs         # 生涯积分

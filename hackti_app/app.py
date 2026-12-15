@@ -78,6 +78,9 @@ class App:
         self.difficulty = "normal"
         self.last_delta = 0
         self._recorded = False
+        self._pending_text = ""
+        self._pending_time = 0
+        self._last_textinput_time = -1000
         self.lines: list[Line] = []
         self.input = ""
         self.history: list[str] = []
@@ -106,6 +109,7 @@ class App:
             Line("第一次玩：输入 tutorial，跟着步骤走。", "hint"),
             Line("想看完整说明：输入 guide，翻页看红队/蓝队/FAQ。", "hint"),
             Line("直接开始：red 或 blue；help 看命令；quit 退出。", "hint"),
+            Line("如果打字没反应：先点一下这个窗口再输入。", "hint"),
         ]
         self.scroll = 0
         self.input = ""
@@ -420,6 +424,7 @@ class App:
                     self.running = False
                 return
             if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                self._flush_pending_text(force=True)
                 self.submit(self.input)
                 return
             if event.key == pygame.K_BACKSPACE:
@@ -445,18 +450,19 @@ class App:
                 return
             # 有些 Windows / IME 组合下只发 KEYDOWN 不发 TEXTINPUT；
             # 命令都是 ASCII，用 unicode 兜底，避免“看得见窗口但打不了字”。
-            if (
-                event.unicode
-                and event.unicode.isprintable()
-                and ord(event.unicode) < 128
-                and not (event.mod & (pygame.KMOD_CTRL | pygame.KMOD_ALT | pygame.KMOD_META))
-            ):
-                self.input += event.unicode
+            key_text = event.unicode if event.unicode and event.unicode.isprintable() else self._key_text(event)
+            if key_text and not (event.mod & (pygame.KMOD_CTRL | pygame.KMOD_ALT | pygame.KMOD_META)):
+                now = pygame.time.get_ticks()
+                # 有的环境只发 KEYDOWN，有的只发 TEXTINPUT；先缓存，等 TEXTINPUT 或超时兜底。
+                if now - self._last_textinput_time > 30:
+                    self._pending_text += key_text
+                    self._pending_time = now
                 return
         if event.type == pygame.TEXTINPUT:
-            # 非 ASCII 交给 TEXTINPUT（中文输入法）；ASCII 已经由 KEYDOWN 处理。
-            if event.text and event.text.isprintable() and any(ord(ch) >= 128 for ch in event.text):
+            if event.text and event.text.isprintable():
                 self.input += event.text
+                self._last_textinput_time = pygame.time.get_ticks()
+                self._pending_text = ""
             return
         if event.type == pygame.MOUSEWHEEL:
             self.scroll = max(0, self.scroll + int(event.y) * 3)
@@ -468,6 +474,43 @@ class App:
             self.history_index = len(self.history)
         self.history_index = max(0, min(len(self.history) - 1, self.history_index + direction))
         self.input = self.history[self.history_index]
+
+    @staticmethod
+    def _key_text(event: pygame.event.Event) -> str:
+        """unicode 为空时的按键兜底（命令只需要 ASCII）。"""
+        key = event.key
+        shift = bool(event.mod & pygame.KMOD_SHIFT)
+        if pygame.K_a <= key <= pygame.K_z:
+            char = chr(key)
+            return char.upper() if shift else char
+        if pygame.K_0 <= key <= pygame.K_9:
+            if shift and key == pygame.K_2:
+                return "@"
+            return chr(key)
+        if key == pygame.K_SPACE:
+            return " "
+        if key == pygame.K_MINUS:
+            return "_" if shift else "-"
+        if key == pygame.K_PERIOD:
+            return ">" if shift else "."
+        if key == pygame.K_SLASH:
+            return "?" if shift else "/"
+        if key == pygame.K_SEMICOLON:
+            return ":" if shift else ";"
+        if key == pygame.K_QUOTE:
+            return '"' if shift else "'"
+        if key == pygame.K_EQUALS:
+            return "+" if shift else "="
+        if key == pygame.K_COMMA:
+            return "<" if shift else ","
+        return ""
+
+    def _flush_pending_text(self, force: bool = False) -> None:
+        if not self._pending_text:
+            return
+        if force or pygame.time.get_ticks() - self._pending_time >= 60:
+            self.input += self._pending_text
+            self._pending_text = ""
 
     def _complete(self) -> None:
         value = self.input
@@ -750,11 +793,18 @@ class App:
             pygame.key.start_text_input()
         except pygame.error:
             pass
+        focus_until = pygame.time.get_ticks() + 8000
+        next_focus = 0
         while self.running:
             self.clock.tick(60)
             for event in pygame.event.get():
                 self.handle_event(event)
+            self._flush_pending_text()
             self.draw()
+            now = pygame.time.get_ticks()
+            if now < focus_until and now >= next_focus:
+                _focus_window()
+                next_focus = now + 250
         pygame.quit()
 
 
@@ -780,8 +830,8 @@ def _focus_window() -> None:
 
         rect = RECT()
         user32.GetWindowRect(handle, ctypes.byref(rect))
-        width = max(640, int(rect.right - rect.left))
-        height = max(480, int(rect.bottom - rect.top))
+        width = max(1296, int(rect.right - rect.left))
+        height = max(759, int(rect.bottom - rect.top))
         # 不要用 GetSystemMetrics 做居中：多显示器 / DPI 缩放下经常算到主屏外。
         # 固定拉回主屏左上角，窗口一定能看见。
         x, y = 40, 40
@@ -793,12 +843,11 @@ def _focus_window() -> None:
 
         foreground = user32.GetForegroundWindow()
         if foreground != handle:
-            foreground_thread = user32.GetWindowThreadProcessId(foreground, None)
-            current_thread = kernel32.GetCurrentThreadId()
-            user32.AttachThreadInput(foreground_thread, current_thread, True)
+            # Windows 的前台锁：模拟一次 ALT 键，SetForegroundWindow 才会成功。
+            user32.keybd_event(0x12, 0, 0, 0)
             user32.SetForegroundWindow(handle)
             user32.SetFocus(handle)
-            user32.AttachThreadInput(foreground_thread, current_thread, False)
+            user32.keybd_event(0x12, 0, 2, 0)
         user32.SwitchToThisWindow(handle, True)
         user32.SetWindowPos(handle, -2, 0, 0, 0, 0, 0x0002 | 0x0001)  # NOTOPMOST
     except Exception:
@@ -808,6 +857,15 @@ def _focus_window() -> None:
 def main() -> int:
     import os
 
+    try:
+        import ctypes
+
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
     os.environ.setdefault("SDL_VIDEO_CENTERED", "1")
     pygame.init()
     screen = pygame.display.set_mode((W, H))

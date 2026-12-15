@@ -45,6 +45,17 @@ class AppTest(unittest.TestCase):
         self.assertIn("BLUE", joined)
         self.assertEqual(self.app.state, "boot")
 
+    def test_keyboard_input_events(self) -> None:
+        self.app.handle_event(
+            pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r, mod=0, unicode="")
+        )
+        self.app._flush_pending_text(force=True)
+        self.app.handle_event(pygame.event.Event(pygame.TEXTINPUT, text="ed"))
+        self.app.handle_event(
+            pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0, unicode="\r")
+        )
+        self.assertEqual(self.app.state, "duel")
+
     def test_choose_red_and_scan(self) -> None:
         self.app.submit("red")
         self.assertEqual(self.app.state, "duel")
